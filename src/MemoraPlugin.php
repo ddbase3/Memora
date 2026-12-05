@@ -21,6 +21,10 @@ use Base3\CoreFoundation\Api\ICheck;
 use Base3\CoreFoundation\Api\IClassMap;
 use Base3\CoreFoundation\Api\IContainer;
 use Base3\CoreFoundation\Api\IPlugin;
+use Base3\CoreFoundation\Database\Api\IDatabase;
+use Base3\CoreFoundation\State\Api\IStateStore;
+use Base3\Memora\Service\MemoraSearchIndexService;
+use Base3\Memora\Extension\AccessExtension;
 use Base3\CoreFoundation\Configuration\Api\IConfiguration;
 use Base3\CoreFoundation\Usermanager\Api\IUsermanager;
 use Base3\DataHawk\Compiler\MysqlReportQueryCompiler;
@@ -70,6 +74,25 @@ class MemoraPlugin implements IPlugin, ICheck {
 		$this->container
 
 			->set(self::getName(), $this, IContainer::SHARED)
+
+			->set(
+				MemoraSearchIndexService::class,
+				fn($c) => new MemoraSearchIndexService(
+					$c->get(IDatabase::class),
+					$c->get(IStateStore::class)
+				),
+				IContainer::SHARED | IContainer::NOOVERWRITE
+			)
+
+			->set(
+				AccessExtension::class,
+				fn($c) => new AccessExtension(
+					$c->get(IUsermanager::class),
+					$c->get(IMemoraRoleResolver::class),
+					$c->get(IAuthorizationService::class)
+				),
+				IContainer::SHARED | IContainer::NOOVERWRITE
+			)
 
 			->set(
 				IMemoraQuerySchemaProvider::class,

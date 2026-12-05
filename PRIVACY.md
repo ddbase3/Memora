@@ -32,3 +32,13 @@ backups and historic ACL changes. No additional network recipient is created.
 ## DataHawk schema reporting integration (2026-11-16)
 
 Memora exposes its existing local JSON table/field metadata through the already installed DataHawk schema-definition registry under technical scope `memora`. No new schema copies, database rows, account records, or network recipients are created by this registration. The metadata can contain internal table names, field descriptions, joins and sensitivity indicators. Access to the interactive DBDesigner is governed by Vizion's existing feature authorization and the host's configured grants; this change neither grants new permissions nor publishes entry contents. Operators remain responsible for restricting access and for deployment-specific logging, backups and retention.
+
+
+## SQL search index (5.1.0)
+
+The Memora worker reads stored entry names and textual payload fields, and writes derived phonetic codes with the native entry and language IDs to the existing local `base3system_syssearch` table. These derived data can still disclose information about persons and must be protected like the source data. Account credential fields, fields named like passwords, secrets, tokens or private keys, and binary file content are excluded by the indexer. Existing records may contain sensitive data in other text fields; operators must evaluate their actual data model and applicable retention requirements. No external recipient is added and no embedding request is made. Entry deletion removes derived rows on the next successful cleanup; modification replaces the old rows. Existing native access filtering controls result entries and linked tags. Direct database access, exports and backups must be restricted accordingly. The worker state stores processing timestamps and IDs in the existing state store; operational logs use technical error codes, not indexed text. Retention and deletion of backups remain deployment responsibilities. Existing historical index contents must be rebuilt, not kept as a second active index. Live authorization, database and accessibility verification remain deployment checks.
+
+
+### SQL search collation correction (5.1.1)
+
+The existing literal substring predicates normalize both operands to the same character set and collation during query execution. This does not change stored source or derived data, retention, state, authorization, logging or recipients. The same existing search terms and text fields are processed in the database; no additional data is collected or transferred.

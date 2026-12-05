@@ -2,7 +2,7 @@
 	"manifestVersion": 1,
 	"name": "Memora",
 	"namespace": "Base3\\Memora",
-	"version": "5.0.0",
+	"version": "5.1.1",
 	"description": "Modular XRM/CRM backend and knowledge graph for BASE3 entities, metadata, relations and access control.",
 	"license": "GPL-3.0",
 	"maintainers": [
@@ -17,6 +17,7 @@
 		"CoreFoundation": ">=5.0.0",
 		"ResourceFoundation": ">=5.0.0",
 		"DataHawk": ">=5.0.0",
-		"FileBridge": ">=5.0.0"
+		"FileBridge": ">=5.0.0",
+		"PhpStack": ">=5.1.0"
 	}
 }

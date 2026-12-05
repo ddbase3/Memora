@@ -2108,3 +2108,32 @@ that does not register its own resolver. In XRM, the host adapter presents
 only configured existing native group memberships for a verified service
 credential; Memora keeps enforcing its native entry ACL. This is not a new
 ACL engine and does not modify the user/group schema.
+
+
+## SQL entry search (5.1.0)
+
+`IEntityDataService::getEntries()` accepts the additional Memora option `specialsearch` (UTF-8 text, maximum 512 bytes and 16 terms). Terms are combined with AND; each term can match a phonetic word prefix, a system tag, a type label or a visible linked tag. Existing type, module, archive and native access restrictions remain in force. The returned entry name prefers the current native user language and otherwise the default language. This is an entity selection search, independent of embedding retrieval.
+
+```php
+$entries = $entityDataService->getEntries([
+	'module' => 'crmcontact',
+	'specialsearch' => 'Müler',
+	'loadname' => true,
+	'loadtype' => true,
+	'archive' => 'none',
+	'limitcount' => 10
+]);
+```
+
+The existing BASE3 worker discovers `memorasearchindexjob`. It runs at most 100 entries per call and records its progress in the existing state store (`memora.searchindex.cursor.v1`). The initial scan replaces existing index rows entry by entry; subsequent calls use the entry modification timestamp and ID. A two-minute cutoff allows ordinary writes to settle. XRM and Oldservice must use the same timestamp timezone, and writes must update the owning entry's `changed` timestamp. The existing SQL index table and entry table must use InnoDB; unsupported or unavailable storage causes an explicit job error, not a destructive rebuild. No schema migration is performed. A database advisory lock prevents concurrent runs of this job.
+
+Index data is in the existing `base3system_syssearch` table, with entry ID, language ID and reversed decimal phonetic code (at most 19 digits). The algorithm is supplied by PhpStack, not the agent system. Oldservice's historic index writer must be retired before the initial scan. A complete initial scan is necessary because the old Cologne algorithm differs from the current one. For production cutover, stop writes and searches while replacing incompatible index data, back up the index and the job cursor, run the initial scan and verify the search before resuming service.
+
+Tests: `php plugin/Memora/test/Service/MemoraSearchIndexSmoke.php` from the XRM root exercises batch processing, locking, engine rejection, transaction rollback, resume, language rows, secret exclusion, updates and deletions with a database double. It does not replace integration tests against the deployed MySQL/MariaDB database.
+
+
+### SQL search collation correction (5.1.1)
+
+The `specialsearch` literal substring predicates for system tags, type labels and linked tags cast both operands of `LOCATE` to `CHAR CHARACTER SET utf8mb4`. This uses the database server's default collation for utf8mb4 consistently, even when source columns have different collations. Literal search input is still represented by numeric `CHAR` arguments; no user-controlled SQL syntax is emitted. The existing query filters, language selection, ACL, numeric phonetic predicates and index format are unchanged. No schema migration, index rebuild or worker-state reset is required for this correction.
+
+Run the compiler and data fixture regression with `python3 plugin/Memora/test/Search/search_query_fixture.py` from the XRM root. Its SQLite translation does not test native MySQL/MariaDB collation rules. `test/Search/SearchCollationRegression.sql` is the corresponding native SQL smoke test for mixed utf8mb4 collations (temporary table only; use a test database). It must report `PASS` for every check on the target backend. The text comparison follows the server's utf8mb4 default collation rather than each source column's individual collation.
