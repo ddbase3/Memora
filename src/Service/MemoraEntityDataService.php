@@ -18,29 +18,115 @@
 namespace Base3\Memora\Service;
 
 use Base3\CoreFoundation\Api\IClassMap;
+use Base3\CoreFoundation\Event\Api\IEventManager;
+use Base3\Memora\Event\MemoraEntryChangedEvent;
 use Base3\Memora\Api\IMemoraCreateExtension;
 use Base3\Memora\Api\IMemoraQueryExtension;
 use Base3\Memora\Api\IMemoraQueryService;
+use Base3\Memora\Api\IMemoraInventoryReader;
+use Base3\Memora\Extension\AccessExtension;
+use Base3\Memora\Extension\LoadAccessExtension;
 use Base3\Memora\Api\IMemoraUpdateExtension;
 use Base3\ResourceFoundation\Api\IEntityDataService;
 use Base3\ResourceFoundation\Api\IEntityProfileService;
 use Base3\ResourceFoundation\Exception\AccessDeniedException;
 use Base3\ResourceFoundation\Exception\QueryValidationException;
 
-class MemoraEntityDataService implements IEntityDataService {
+class MemoraEntityDataService implements IEntityDataService, IMemoraInventoryReader {
 
 	public function __construct(
 		private readonly IMemoraQueryService $dataqueryservice,
 		private readonly IClassMap $classmap,
-		private readonly IEntityProfileService $profiles
+		private readonly IEntityProfileService $profiles,
+		private readonly IEventManager $events
 	) {}
 
 	public function getEntries(array $options = []): array {
-		$options = $this->applyProfileOptions($options);
+		return $this->readEntries($this->applyProfileOptions($options), $this->getQueryExtensions());
+	}
 
+	public function getInventoryEntries(int $afterId, int $limit, ?array $types = null): array {
+		if ($afterId < 0 || $limit <= 0) throw new \InvalidArgumentException('Invalid inventory cursor or limit.');
+		if ($types !== null) {
+			if (!array_is_list($types)) throw new \InvalidArgumentException('Invalid inventory type selection.');
+			foreach ($types as $type) {
+				if (!is_string($type) || trim($type) === '') throw new \InvalidArgumentException('Invalid inventory type alias.');
+			}
+			if ($types === []) return [];
+		}
+		$options = [
+			'archive' => 'all',
+			'loadtype' => true,
+			'orderfield' => 'id',
+			'orderdir' => 'ASC',
+			'limitcount' => $limit,
+			'filter' => [
+				'type' => 'op', 'operator' => 'AND',
+				'params' => [
+					$this->inventoryContentFilter(),
+					[
+						'type' => 'op', 'operator' => '>',
+						'params' => [
+							['type' => 'fld', 'table' => 'base3system_sysentry', 'field' => 'id'],
+							$afterId
+						]
+					]
+				]
+			]
+		];
+		// Reuse Memora's native FilterByTypeExtension, before ORDER BY / LIMIT.
+		if ($types !== null) $options['type'] = array_values(array_unique($types));
+		return $this->readEntries($options, $this->getInventoryExtensions());
+	}
+
+	public function getInventoryEntry(int $id, bool $withPayload = false): ?array {
+		if ($id <= 0) throw new \InvalidArgumentException('Invalid inventory entry ID.');
+		$options = ['entry' => $id, 'archive' => 'all', 'loadtype' => true, 'filter' => $this->inventoryContentFilter()];
+		if ($withPayload) $options += ['loaddata' => true, 'loadname' => true];
+		$rows = $this->readEntries($options, $this->getInventoryExtensions());
+		return $rows[0] ?? null;
+	}
+
+	public function getInventoryEntriesByIds(array $ids): array {
+		if ($ids === []) return [];
+		foreach ($ids as $id) {
+			if (!is_int($id) || $id <= 0) throw new \InvalidArgumentException('Invalid inventory reference ID.');
+		}
+		return $this->readEntries([
+			'entry' => array_values(array_unique($ids)), 'archive' => 'all', 'loadtype' => true
+		], $this->getInventoryExtensions());
+	}
+
+	/**
+	 * Native XRM type 1 reserves a UUID for references to nonlocal or moved entries.
+	 * Such rows are not content entries (see Base3Xrm::getAllEntryIds()).
+	 * Apply this before the page limit and to exact content lookups, not to relation lookups.
+	 */
+	private function inventoryContentFilter(): array {
+		return [
+			'type' => 'op', 'operator' => '!=',
+			'params' => [
+				['type' => 'fld', 'table' => 'base3system_sysentry', 'field' => 'type_id'],
+				1
+			]
+		];
+	}
+
+	private function getQueryExtensions(): array {
 		$extensions = $this->classmap->getInstancesByInterface(IMemoraQueryExtension::class);
 		usort($extensions, fn($a, $b) => $a->getPriority() <=> $b->getPriority());
+		return $extensions;
+	}
 
+	private function getInventoryExtensions(): array {
+		// Only the native actor-dependent access projections are omitted for the
+		// internal storage snapshot. No request option can select this path.
+		return array_values(array_filter($this->getQueryExtensions(), static fn($extension): bool =>
+			!($extension instanceof AccessExtension) && !($extension instanceof LoadAccessExtension)
+		));
+	}
+
+	private function readEntries(array $options, array $extensions): array {
 		$query = [
 			'type' => 'select',
 			'fields' => [],
@@ -151,12 +237,15 @@ class MemoraEntityDataService implements IEntityDataService {
 			}
 		}
 
-		foreach ($extensions as $ext) {
-			if ($ext->isApplicable($entry)) {
-				$ext->afterCreate($entry, $context);
+		try {
+			foreach ($extensions as $ext) {
+				if ($ext->isApplicable($entry)) {
+					$ext->afterCreate($entry, $context);
+				}
 			}
+		} finally {
+			$this->publishChange('created', (int)$context['entry_id'], is_array($entry['allocs'] ?? null) ? $entry['allocs'] : []);
 		}
-
 		return $context['entry_id'];
 	}
 
@@ -210,17 +299,21 @@ class MemoraEntityDataService implements IEntityDataService {
 			throw new \InvalidArgumentException("Patch did not contain any supported update operations.");
 		}
 
+		$affectedPeers = $this->affectedUpdatePeers((int)$id, $patch);
 		$this->dataqueryservice->executeQuery([
 			'type' => 'transaction',
 			'queries' => $txQueries
 		]);
 
-		foreach ($extensions as $ext) {
-			if ($ext->isApplicable($patch)) {
-				$ext->afterUpdate($patch, $context);
+		try {
+			foreach ($extensions as $ext) {
+				if ($ext->isApplicable($patch)) {
+					$ext->afterUpdate($patch, $context);
+				}
 			}
+		} finally {
+			$this->publishChange('updated', (int)$id, $affectedPeers);
 		}
-
 		return $id;
 	}
 
@@ -248,6 +341,7 @@ class MemoraEntityDataService implements IEntityDataService {
 		];
 
 		try {
+			$affectedPeers = $this->readRelationPeerIds((int)$id);
 			$result = $this->dataqueryservice->executeQuery($query);
 		} catch (AccessDeniedException|QueryValidationException|\Throwable $e) {
 			return false;
@@ -258,7 +352,44 @@ class MemoraEntityDataService implements IEntityDataService {
 			return false;
 		}
 
+		if (($result->affectedRows ?? 0) > 0) $this->publishChange('deleted', (int)$id, $affectedPeers);
 		return true;
+	}
+
+	/** Reads all peers through the relation owner's native query, before removal. */
+	private function readRelationPeerIds(int $id): array {
+		try {
+			$rows = $this->dataqueryservice->executeQuery(MemoraRelationService::buildRelationsQuery($id))->rows;
+			return array_map('intval', array_column($rows, 'peer_id'));
+		} catch (\Throwable $e) {
+			// A notification read cannot add a new authorization requirement to native writes.
+			error_log('Memora relation change notification incomplete: ' . $e::class);
+			return [];
+		}
+	}
+
+	/** Uses the normalized pairs from UpdateAllocsUpdateExtension. */
+	private function affectedUpdatePeers(int $id, array $patch): array {
+		$ids = array_key_exists('replaceallocs', $patch) ? $this->readRelationPeerIds($id) : [];
+		foreach (['replaceallocs', 'addallocs'] as $key) {
+			foreach (is_array($patch[$key] ?? null) ? $patch[$key] : [] as $pair) {
+				$ids[] = $pair['entry_id_1'] === $id ? $pair['entry_id_2'] : $pair['entry_id_1'];
+			}
+		}
+		return array_merge($ids, is_array($patch['removeallocs'] ?? null) ? $patch['removeallocs'] : []);
+	}
+
+	/**
+	 * Native writes are already committed. An observer cannot undo them or
+	 * report a failed write to the caller. Do not log content or grant values.
+	 */
+	private function publishChange(string $operation, int $id, array $peers): void {
+		try {
+			$ids = array_values(array_unique(array_filter(array_map('intval', $peers), static fn(int $peer): bool => $peer > 0 && $peer !== $id)));
+			$this->events->fire(new MemoraEntryChangedEvent($operation, $id, $ids));
+		} catch (\Throwable $e) {
+			error_log('Memora entry change notification failed: ' . $operation . ' (' . $e::class . ')');
+		}
 	}
 
 	private function applyProfileOptions(array $options): array {

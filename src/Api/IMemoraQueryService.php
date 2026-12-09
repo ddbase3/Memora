@@ -19,4 +19,17 @@ namespace Base3\Memora\Api;
 
 use Base3\ResourceFoundation\Api\IQueryService;
 
-interface IMemoraQueryService extends IQueryService {}
+use Base3\ResourceFoundation\Dto\QueryResult;
+
+interface IMemoraQueryService extends IQueryService {
+
+	/**
+	 * Executes the existing Memora query. An empty result is a successful empty query.
+	 * @param array $queryJson Structured query definition.
+	 * @return QueryResult Successful query result.
+	 * @throws \RuntimeException On database execution failure.
+	 * @throws \Base3\ResourceFoundation\Exception\AccessDeniedException
+	 * @throws \Base3\ResourceFoundation\Exception\QueryValidationException
+	 */
+	public function executeQuery(array $queryJson): QueryResult;
+}

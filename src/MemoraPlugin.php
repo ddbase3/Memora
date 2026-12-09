@@ -22,6 +22,7 @@ use Base3\CoreFoundation\Api\IClassMap;
 use Base3\CoreFoundation\Api\IContainer;
 use Base3\CoreFoundation\Api\IPlugin;
 use Base3\CoreFoundation\Database\Api\IDatabase;
+use Base3\CoreFoundation\Event\Api\IEventManager;
 use Base3\CoreFoundation\State\Api\IStateStore;
 use Base3\Memora\Service\MemoraSearchIndexService;
 use Base3\Memora\Extension\AccessExtension;
@@ -33,6 +34,8 @@ use Base3\FileBridge\Local\LocalFileStorage;
 use Base3\Memora\Api\IMemoraQueryCompiler;
 use Base3\Memora\Api\IMemoraQuerySchemaProvider;
 use Base3\Memora\Api\IMemoraQueryService;
+use Base3\Memora\Api\IMemoraInventoryReader;
+use Base3\Memora\Api\IMemoraInventoryGrantReader;
 use Base3\Memora\Api\IMemoraRoleResolver;
 use Base3\Memora\Query\MemoraQuerySchemaProvider;
 use Base3\Memora\Service\MemoraAuthorizationCatalogService;
@@ -143,10 +146,13 @@ class MemoraPlugin implements IPlugin, ICheck {
 				fn($c) => new MemoraEntityDataService(
 					$c->get(IMemoraQueryService::class),
 					$c->get(IClassMap::class),
-					$c->get(IEntityProfileService::class)
+					$c->get(IEntityProfileService::class),
+					$c->get(IEventManager::class)
 				),
 				IContainer::SHARED | IContainer::NOOVERWRITE
 			)
+
+			->set(IMemoraInventoryReader::class, IEntityDataService::class, IContainer::ALIAS | IContainer::NOOVERWRITE)
 
 			->set(
 				IEntityFileService::class,
@@ -181,6 +187,8 @@ class MemoraPlugin implements IPlugin, ICheck {
 				),
 				IContainer::SHARED
 			)
+
+			->set(IMemoraInventoryGrantReader::class, MemoraEntryAuthorizationAdministrationService::class, IContainer::ALIAS | IContainer::NOOVERWRITE)
 
 			->set(
 				IEntityRelationService::class,

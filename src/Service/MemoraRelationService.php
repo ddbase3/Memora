@@ -32,12 +32,28 @@ class MemoraRelationService extends AbstractMemoraTableService implements IEntit
 
 	public function getRelations(int|string $entryId): array {
 		$entryId = $this->requireId($entryId, 'entry');
-		return $this->fetchRows(
-			'base3system_sysallocview',
-			['id', 'entry_id', 'peer_id'],
-			$this->eq('base3system_sysallocview', 'entry_id', $entryId),
-			[['element' => $this->fld('base3system_sysallocview', 'peer_id'), 'direction' => 'ASC']]
-		);
+		return $this->execute(self::buildRelationsQuery($entryId))->rows;
+	}
+
+	/**
+	 * The native relation query used by both the relation reader and entry
+	 * lifecycle notifications (before removal). No GROUP_CONCAT truncation.
+	 * @param int $entryId Positive native entry ID.
+	 * @return array Native read-only query definition.
+	 * @throws \InvalidArgumentException Invalid entry ID.
+	 * @sideEffect None; the caller executes through IMemoraQueryService.
+	 */
+	public static function buildRelationsQuery(int $entryId): array {
+		if ($entryId <= 0) throw new \InvalidArgumentException('Invalid entry id.');
+		$table = 'base3system_sysallocview';
+		$field = static fn(string $name): array => ['type' => 'fld', 'table' => $table, 'field' => $name];
+		return [
+			'type' => 'select',
+			'table' => $table,
+			'fields' => array_map(static fn(string $name): array => ['element' => $field($name), 'alias' => $name], ['id', 'entry_id', 'peer_id']),
+			'where' => ['type' => 'op', 'operator' => '=', 'params' => [$field('entry_id'), $entryId]],
+			'order' => [['element' => $field('peer_id'), 'direction' => 'ASC']]
+		];
 	}
 
 	public function getRelationIds(int|string $entryId): array {

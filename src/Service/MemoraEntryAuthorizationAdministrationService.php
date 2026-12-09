@@ -25,12 +25,13 @@ use Base3\CoreFoundation\Authorization\Dto\ResourceReference;
 use Base3\CoreFoundation\Authorization\Dto\SubjectReference;
 use Base3\CoreFoundation\Usermanager\Permission;
 use Base3\Memora\Api\IMemoraQueryService;
+use Base3\Memora\Api\IMemoraInventoryGrantReader;
 use Base3\ResourceFoundation\Api\IEntityDataService;
 use InvalidArgumentException;
 use RuntimeException;
 
 /** One native Memora owner for direct user/group entry ACL grants. */
-final class MemoraEntryAuthorizationAdministrationService extends AbstractMemoraTableService implements IAuthorizationAdministrationService {
+final class MemoraEntryAuthorizationAdministrationService extends AbstractMemoraTableService implements IAuthorizationAdministrationService, IMemoraInventoryGrantReader {
 
 	private const MODES = ['visitor', 'moderator', 'owner'];
 
@@ -66,6 +67,15 @@ final class MemoraEntryAuthorizationAdministrationService extends AbstractMemora
 
 	public function getGrants(ResourceReference $resource): array {
 		$entryId = $this->assertEditable($resource);
+		return $this->readNativeGrants($resource, $entryId, true);
+	}
+
+	public function getInventoryGrants(int $entryId): array {
+		if ($entryId <= 0) throw new InvalidArgumentException('Invalid inventory entry ID.');
+		return $this->readNativeGrants(new ResourceReference('xrm', 'entry', $entryId), $entryId, false);
+	}
+
+	private function readNativeGrants(ResourceReference $resource, int $entryId, bool $editable): array {
 		$grants = [];
 		foreach (['user' => 'base3system_sysuseraccess', 'group' => 'base3system_sysgroupaccess'] as $kind => $table) {
 			$field = $kind . '_id';
@@ -76,7 +86,7 @@ final class MemoraEntryAuthorizationAdministrationService extends AbstractMemora
 				if ($subjectId < 1) continue;
 				$grants[] = new AuthorizationGrant(
 					new SubjectReference('xrm', $kind, $subjectId),
-					Permission::for('entry', $row['mode']), $resource, true, false
+					Permission::for('entry', $row['mode']), $resource, $editable, false
 				);
 			}
 		}

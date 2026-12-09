@@ -49,6 +49,27 @@ final class MemoraEntryAuthorizationAdministrationServiceTest extends TestCase {
 			new SubjectReference('xrm', 'user', 16), [Permission::for('entry', 'moderator')]);
 	}
 
+	public function testInternalGrantSnapshotDoesNotRequireInteractiveEditOrWriteAnything(): void {
+		$query = $this->createStub(IMemoraQueryService::class);
+		$query->method('executeQuery')->willReturnCallback(static fn(array $request): QueryResult => new QueryResult([], match ($request['table'] ?? '') {
+			'base3system_sysuseraccess' => [['user_id' => 15, 'mode' => 'owner']],
+			'base3system_sysgroupaccess' => [['group_id' => 3, 'mode' => 'visitor']],
+			default => throw new \LogicException('Unexpected inventory grant query.')
+		}));
+		$entries = $this->createMock(IEntityDataService::class);
+		$entries->expects(self::never())->method('getEntry');
+		$entries->expects(self::never())->method('updateEntry');
+		$service = new MemoraEntryAuthorizationAdministrationService($query, $entries);
+		$grants = $service->getInventoryGrants(22);
+		self::assertCount(2, $grants);
+		self::assertSame('user', $grants[0]->subject->kind);
+		self::assertSame('owner', $grants[0]->permission->permission);
+		self::assertSame('group', $grants[1]->subject->kind);
+		self::assertSame('visitor', $grants[1]->permission->permission);
+		self::assertFalse($grants[0]->editable);
+		self::assertFalse($grants[1]->editable);
+	}
+
 	public function testProtectedLastOwnerCannotBeRemoved(): void {
 		$query = $this->createMock(IMemoraQueryService::class);
 		$query->method('executeQuery')->willReturnCallback(static fn(array $request): QueryResult => new QueryResult([], match ($request['table'] ?? '') {

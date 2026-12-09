@@ -40,7 +40,13 @@ class MemoraQueryServiceAdapter implements IMemoraQueryService {
 	}
 
 	public function executeQuery(array $queryJson): QueryResult {
-		return $this->inner->executeQuery($queryJson);
+		$result = $this->inner->executeQuery($queryJson);
+		// DataHawk reports execution failures in its existing diagnostic result.
+		// Memora consumers require a trustworthy result, not an empty failed read.
+		if (str_contains($result->debugSql ?? '', '❌ DB Error:')) {
+			throw new \RuntimeException('Memora database query failed.');
+		}
+		return $result;
 	}
 
 	/**
