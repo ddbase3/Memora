@@ -29,7 +29,7 @@ use Base3\Memora\Api\IMemoraEntryWriteService;
 use Base3\Memora\Query\EntryReadFields;
 use Base3\Memora\Query\EntryReadQuery;
 use Base3\Memora\Query\EntryQueryExpression as Q;
-use Base3\ResourceFoundation\Api\IEntityStructureService;
+use Base3\Memora\Api\IMemoraStructureService;
 use Base3\Memora\Extension\AccessExtension;
 use Base3\Memora\Extension\LoadAccessExtension;
 use Base3\Memora\Api\IMemoraUpdateExtension;
@@ -45,7 +45,7 @@ class MemoraEntityDataService implements IMemoraEntryWriteService, IMemoraInvent
 		private readonly IClassMap $classmap,
 		private readonly IEntityProfileService $profiles,
 		private readonly IEventManager $events,
-		private readonly IEntityStructureService $structure
+		private readonly IMemoraStructureService $structure
 	) {}
 
 	public function getEntries(array $options = []): array {
@@ -381,6 +381,7 @@ class MemoraEntityDataService implements IMemoraEntryWriteService, IMemoraInvent
 		$ids = array_values(array_unique($entryIds));
 		sort($ids, SORT_NUMERIC);
 		return $this->dataqueryservice->runInTransaction(function() use ($ids, $operation): mixed {
+			$this->structure->lockDefinitionsForEntryWrite();
 			if ($ids) {
 				$table = 'base3system_sysentry';
 				$field = Q::field($table, 'id');

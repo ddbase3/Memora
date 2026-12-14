@@ -64,4 +64,11 @@ final class EntryQueryExpression {
 		$table = 'base3system_systag';
 		return self::entryIn($table, 'entry_id', self::textEquals(self::field($table, 'tag'), $tag));
 	}
+
+	/** Native module membership: type (when specified) AND every required system tag. Additional tags never exclude an entry. */
+	public static function moduleCondition(?int $typeId, array $tags): array {
+		$conditions = $typeId === null ? [] : [self::op('=', self::field(self::ENTRY, 'type_id'), $typeId)];
+		foreach ($tags as $tag) $conditions[] = self::tag($tag);
+		return self::combine($conditions === [] ? 'OR' : 'AND', $conditions);
+	}
 }

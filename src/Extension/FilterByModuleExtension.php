@@ -161,40 +161,9 @@ class FilterByModuleExtension implements IMemoraQueryExtension, ISortable {
 	}
 
 	protected function buildModuleClause(array $definition, int $moduleIndex): ?array {
-		$params = [];
-
-		if (
-			array_key_exists('type_id', $definition)
-			&& $definition['type_id'] !== null
-			&& $definition['type_id'] !== ''
-		) {
-			$params[] = [
-				'type' => 'op',
-				'operator' => '=',
-				'params' => [
-					[
-						'type' => 'fld',
-						'table' => 'base3system_sysentry',
-						'field' => 'type_id'
-					],
-					(int)$definition['type_id']
-				]
-			];
-		}
-
-		foreach (($definition['tags'] ?? []) as $tag) $params[] = Q::tag($tag);
-
-		if (empty($params)) {
-			return null;
-		}
-
-		return count($params) === 1
-			? $params[0]
-			: [
-				'type' => 'op',
-				'operator' => 'AND',
-				'params' => $params
-			];
+		$typeId = isset($definition['type_id']) && $definition['type_id'] !== '' ? (int)$definition['type_id'] : null;
+		if ($typeId === null && empty($definition['tags'])) return null;
+		return Q::moduleCondition($typeId, $definition['tags'] ?? []);
 	}
 
 	protected function buildImpossibleClause(): array {

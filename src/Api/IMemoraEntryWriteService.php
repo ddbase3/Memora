@@ -8,7 +8,7 @@ use Base3\ResourceFoundation\Api\IEntityDataService;
 interface IMemoraEntryWriteService extends IEntityDataService {
 
 	/**
-	 * Locks existing entry rows in ascending native ID order, then executes the operation in the existing DataHawk transaction.
+	 * Acquires shared native type-definition locks, then locks existing entry rows in ascending native ID order and executes the operation in the existing DataHawk transaction.
 	 * Nested native writes join the same scope. The caller still needs native authorization for each operation.
 	 * @param int[] $entryIds Existing entries participating in the operation; empty for a new independent entry.
 	 * @param callable():mixed $operation Synchronous server-side operation, never untrusted program code.

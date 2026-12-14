@@ -18,6 +18,7 @@
 namespace Base3\Memora\Service;
 
 use Base3\Memora\Api\IMemoraQueryService;
+use Base3\Memora\Api\IMemoraStructureService;
 use Base3\Memora\Api\IMemoraSystemTagCatalog;
 use Base3\ResourceFoundation\Api\IEntityDataService;
 use Base3\ResourceFoundation\Api\IEntityTagService;
@@ -25,28 +26,11 @@ use Base3\ResourceFoundation\Api\IEntityTagService;
 class MemoraTagService extends AbstractMemoraTableService implements IEntityTagService, IMemoraSystemTagCatalog {
 
 	public function getTagScopeAssignments(): array {
-		return $this->fetchRows('base3system_systagscope', ['tag', 'scope']);
+		return $this->structure->getTagScopeAssignments();
 	}
 
 	public function getSystemTagDefinitions(): array {
-		$definitions = [];
-		$empty = static fn(string $tag): array => ['tag' => $tag, 'description' => null, 'modules' => [], 'scopes' => []];
-		foreach ($this->getTags() as $row) {
-			$tag = (string)$row['tag'];
-			$definitions[$tag] = array_replace($empty($tag), ['description' => (string)($row['description'] ?? '')]);
-		}
-		foreach ($this->getModuleTags() as $row) {
-			$tag = (string)$row['tag'];
-			$definitions[$tag] ??= $empty($tag);
-			$definitions[$tag]['modules'][] = (string)$row['module'];
-		}
-		foreach ($this->getTagScopeAssignments() as $row) {
-			$tag = (string)$row['tag'];
-			$definitions[$tag] ??= $empty($tag);
-			$definitions[$tag]['scopes'][] = (string)$row['scope'];
-		}
-		ksort($definitions, SORT_STRING);
-		return $definitions;
+		return $this->structure->getSystemTagDefinitions();
 	}
 
 	public function requireKnownSystemTags(array $tags): void {
@@ -62,7 +46,8 @@ class MemoraTagService extends AbstractMemoraTableService implements IEntityTagS
 
 	public function __construct(
 		IMemoraQueryService $dataqueryservice,
-		private readonly IEntityDataService $entitydataservice
+		private readonly IEntityDataService $entitydataservice,
+		private readonly IMemoraStructureService $structure
 	) {
 		parent::__construct($dataqueryservice);
 	}
@@ -104,103 +89,31 @@ class MemoraTagService extends AbstractMemoraTableService implements IEntityTagS
 	}
 
 	public function getTags(?string $scope = null): array {
-		$scope = $scope !== null ? trim($scope) : null;
-
-		if ($scope === null || $scope === '') {
-			return $this->fetchRows(
-				'base3system_systagdesc',
-				['tag', 'description', 'created', 'changed'],
-				null,
-				[['element' => $this->fld('base3system_systagdesc', 'tag'), 'direction' => 'ASC']]
-			);
-		}
-
-		$rows = $this->fetchRows(
-			'base3system_systagscope',
-			['tag', 'scope'],
-			$this->eq('base3system_systagscope', 'scope', $scope),
-			[['element' => $this->fld('base3system_systagscope', 'tag'), 'direction' => 'ASC']]
-		);
-
-		$tags = $this->normalizeStrings(array_column($rows, 'tag'));
-		if (empty($tags)) {
-			return [];
-		}
-
-		return $this->fetchRows(
-			'base3system_systagdesc',
-			['tag', 'description', 'created', 'changed'],
-			$this->in('base3system_systagdesc', 'tag', $tags),
-			[['element' => $this->fld('base3system_systagdesc', 'tag'), 'direction' => 'ASC']]
-		);
+		return $this->structure->getTags($scope);
 	}
 
 	public function getModuleTags(?string $module = null): array {
-		$module = $module !== null ? trim($module) : null;
-		$where = null;
-		if ($module !== null && $module !== '') {
-			$where = $this->eq('base3system_sysmoduletag', 'module', $module);
-		}
-
-		return $this->fetchRows(
-			'base3system_sysmoduletag',
-			['module', 'tag'],
-			$where,
-			[
-				['element' => $this->fld('base3system_sysmoduletag', 'module'), 'direction' => 'ASC'],
-				['element' => $this->fld('base3system_sysmoduletag', 'tag'), 'direction' => 'ASC']
-			]
-		);
+		return $this->structure->getModuleTags($module);
 	}
 
 	public function describeTag(string $tag, string $description): void {
-		$tag = $this->requireString($tag, 'tag');
-		$existing = $this->fetchRow('base3system_systagdesc', ['tag'], $this->eq('base3system_systagdesc', 'tag', $tag));
-
-		if ($existing) {
-			$this->updateRows(
-				'base3system_systagdesc',
-				['description' => $description, 'changed' => $this->now()],
-				$this->eq('base3system_systagdesc', 'tag', $tag),
-				1
-			);
-			return;
-		}
-
-		$this->insertRow('base3system_systagdesc', [
-			'tag' => $tag,
-			'description' => $description,
-			'created' => $this->now(),
-			'changed' => $this->now()
-		], true);
+		$this->structure->describeTag($tag, $description);
 	}
 
 	public function assignTagToScope(string $tag, string $scope): void {
-		$this->insertRow('base3system_systagscope', [
-			'tag' => $this->requireString($tag, 'tag'),
-			'scope' => $this->requireString($scope, 'scope')
-		], true);
+		$this->structure->assignTagToScope($tag, $scope);
 	}
 
 	public function removeTagFromScope(string $tag, string $scope): void {
-		$this->deleteRows('base3system_systagscope', $this->and([
-			$this->eq('base3system_systagscope', 'tag', $this->requireString($tag, 'tag')),
-			$this->eq('base3system_systagscope', 'scope', $this->requireString($scope, 'scope'))
-		]));
+		$this->structure->removeTagFromScope($tag, $scope);
 	}
 
 	public function assignTagToModule(string $tag, string $module): void {
-		$this->insertRow('base3system_sysmoduletag', [
-			'tag' => $this->requireString($tag, 'tag'),
-			'module' => $this->requireString($module, 'module')
-		], true);
+		$this->structure->assignTagToModule($tag, $module);
 	}
 
 	public function removeTagFromModule(string $tag, string $module): void {
-		$this->deleteRows('base3system_sysmoduletag', $this->and([
-			$this->eq('base3system_sysmoduletag', 'tag', $this->requireString($tag, 'tag')),
-			$this->eq('base3system_sysmoduletag', 'module', $this->requireString($module, 'module'))
-		]));
+		$this->structure->removeTagFromModule($tag, $module);
 	}
 
 	private function requireId(int|string $id, string $name): int {
@@ -212,12 +125,4 @@ class MemoraTagService extends AbstractMemoraTableService implements IEntityTagS
 		return $id;
 	}
 
-	private function requireString(string $value, string $name): string {
-		$value = trim($value);
-		if ($value === '') {
-			throw new \InvalidArgumentException('Missing ' . $name . '.');
-		}
-
-		return $value;
-	}
 }

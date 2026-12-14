@@ -38,6 +38,8 @@ use Base3\Memora\Api\IMemoraInventoryReader;
 use Base3\Memora\Api\IMemoraEntryReadService;
 use Base3\Memora\Api\IMemoraEntryWriteService;
 use Base3\Memora\Api\IMemoraTypeCatalog;
+use Base3\Memora\Api\IMemoraStructureService;
+use Base3\Memora\Api\IMemoraStructureAdministrationService;
 use Base3\Memora\Api\IMemoraSystemTagCatalog;
 use Base3\Memora\Api\IMemoraInventoryGrantReader;
 use Base3\Memora\Api\IMemoraRoleResolver;
@@ -56,6 +58,7 @@ use Base3\Memora\Service\MemoraQueryServiceAdapter;
 use Base3\Memora\Service\MemoraRelationService;
 use Base3\Memora\Service\MemoraRoleResolver;
 use Base3\Memora\Service\MemoraStructureService;
+use Base3\Memora\Service\MemoraStructureAdministrationService;
 use Base3\Memora\Service\MemoraTagService;
 use Base3\Memora\Service\MemoraUserDataService;
 use Base3\ResourceFoundation\Api\IEntityActivityService;
@@ -152,7 +155,7 @@ class MemoraPlugin implements IPlugin, ICheck {
 					$c->get(IClassMap::class),
 					$c->get(IEntityProfileService::class),
 					$c->get(IEventManager::class),
-					$c->get(IEntityStructureService::class)
+					$c->get(IMemoraStructureService::class)
 				),
 				IContainer::SHARED | IContainer::NOOVERWRITE
 			)
@@ -220,7 +223,8 @@ class MemoraPlugin implements IPlugin, ICheck {
 				IEntityTagService::class,
 				fn($c) => new MemoraTagService(
 					$c->get(IMemoraQueryService::class),
-					$c->get(IEntityDataService::class)
+					$c->get(IEntityDataService::class),
+					$c->get(IMemoraStructureService::class)
 				),
 				IContainer::SHARED | IContainer::NOOVERWRITE
 			)
@@ -233,6 +237,17 @@ class MemoraPlugin implements IPlugin, ICheck {
 				IContainer::SHARED | IContainer::NOOVERWRITE
 			)
 
+			->set(IMemoraStructureService::class, IEntityStructureService::class, IContainer::ALIAS | IContainer::NOOVERWRITE)
+			->set(
+				IMemoraStructureAdministrationService::class,
+				fn($c) => new MemoraStructureAdministrationService(
+					$c->get(IMemoraQueryService::class),
+					$c->get(IMemoraStructureService::class),
+					$c->get(IAuthorizationService::class),
+					$c->get(IUsermanager::class)
+				),
+				IContainer::SHARED | IContainer::NOOVERWRITE
+			)
 			->set(IMemoraTypeCatalog::class, IEntityStructureService::class, IContainer::ALIAS | IContainer::NOOVERWRITE)
 			->set(IMemoraSystemTagCatalog::class, IEntityTagService::class, IContainer::ALIAS | IContainer::NOOVERWRITE)
 

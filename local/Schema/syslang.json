@@ -1,0 +1,14 @@
+{
+	"name": "base3system_syslang",
+	"label": "System Language",
+	"description": "Native language identifiers and codes",
+	"domain": "xrm",
+	"category": "system",
+	"tags": ["language", "structure"],
+	"fields": [
+		{ "name": "id", "type": "integer", "label": "Language ID", "required": true },
+		{ "name": "short", "type": "string", "label": "Language Code", "required": true }
+	],
+	"joins": [],
+	"defaultFilters": []
+}
