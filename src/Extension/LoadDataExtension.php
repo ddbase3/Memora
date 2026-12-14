@@ -85,11 +85,16 @@ class LoadDataExtension implements IMemoraQueryExtension, ISortable {
 
 			if (empty($ids)) continue;
 
+			// The bounded read service supplies schema-validated fields for an exact projection.
+			$payloadFields = ['*'];
+			if (isset($options['readpayloadfields'])) {
+				$selected = $options['readpayloadfields'][$typeAlias] ?? [];
+				if ($selected === []) continue;
+				$payloadFields = array_values(array_unique([$primary, ...$selected]));
+			}
 			$payloadQuery = [
 				'type' => 'select',
-				'fields' => [
-					[ 'element' => [ 'type' => 'fld', 'table' => $dbtable, 'field' => '*' ] ]
-				],
+				'fields' => array_map(static fn(string $field): array => ['element' => ['type' => 'fld', 'table' => $dbtable, 'field' => $field]], $payloadFields),
 				'table' => $dbtable,
 				'where' => [
 					'type' => 'op',

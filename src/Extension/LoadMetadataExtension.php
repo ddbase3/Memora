@@ -20,6 +20,7 @@ namespace Base3\Memora\Extension;
 use Base3\CoreFoundation\Api\ISortable;
 use Base3\Memora\Api\IMemoraQueryExtension;
 use Base3\Memora\Api\IMemoraQueryService;
+use Base3\Memora\Query\EntryQueryExpression as Q;
 
 class LoadMetadataExtension implements IMemoraQueryExtension, ISortable {
 
@@ -70,6 +71,9 @@ class LoadMetadataExtension implements IMemoraQueryExtension, ISortable {
 			]
 		];
 
+		if (isset($options['readmetadatakeys'])) {
+			$metaQuery['where'] = Q::combine('AND', [$metaQuery['where'], Q::textIn(Q::field('base3system_sysmetadata', 'name'), $options['readmetadatakeys'])]);
+		}
 		$metaResult = $this->dataqueryservice->executeQuery($metaQuery);
 		$metaRows = $metaResult->rows ?? [];
 		if (empty($metaRows)) {
@@ -87,7 +91,7 @@ class LoadMetadataExtension implements IMemoraQueryExtension, ISortable {
 			if (!$entryId || !$name) continue;
 
 			$raw = (string)($m['data'] ?? '');
-			$decoded = $this->decodeMetadataValue($raw);
+			$decoded = $this->decodeMetadataValue($raw, !empty($options['readmetadataobjects']));
 
 			$metaByEntry[$entryId][$name] = $decoded;
 		}
@@ -101,13 +105,13 @@ class LoadMetadataExtension implements IMemoraQueryExtension, ISortable {
 		return $rows;
 	}
 
-	private function decodeMetadataValue(string $raw): mixed {
+	private function decodeMetadataValue(string $raw, bool $objects = false): mixed {
 		$raw = trim($raw);
 		if ($raw === '') {
 			return null;
 		}
 
-		$decoded = json_decode($raw, true);
+		$decoded = json_decode($raw, !$objects);
 		if (json_last_error() === JSON_ERROR_NONE) {
 			return $decoded;
 		}

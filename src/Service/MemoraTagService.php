@@ -18,10 +18,15 @@
 namespace Base3\Memora\Service;
 
 use Base3\Memora\Api\IMemoraQueryService;
+use Base3\Memora\Api\IMemoraSystemTagCatalog;
 use Base3\ResourceFoundation\Api\IEntityDataService;
 use Base3\ResourceFoundation\Api\IEntityTagService;
 
-class MemoraTagService extends AbstractMemoraTableService implements IEntityTagService {
+class MemoraTagService extends AbstractMemoraTableService implements IEntityTagService, IMemoraSystemTagCatalog {
+
+	public function getTagScopeAssignments(): array {
+		return $this->fetchRows('base3system_systagscope', ['tag', 'scope']);
+	}
 
 	public function __construct(
 		IMemoraQueryService $dataqueryservice,

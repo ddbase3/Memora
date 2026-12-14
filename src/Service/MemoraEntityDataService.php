@@ -24,6 +24,11 @@ use Base3\Memora\Api\IMemoraCreateExtension;
 use Base3\Memora\Api\IMemoraQueryExtension;
 use Base3\Memora\Api\IMemoraQueryService;
 use Base3\Memora\Api\IMemoraInventoryReader;
+use Base3\Memora\Api\IMemoraEntryReadService;
+use Base3\Memora\Query\EntryReadFields;
+use Base3\Memora\Query\EntryReadQuery;
+use Base3\Memora\Query\EntryQueryExpression as Q;
+use Base3\ResourceFoundation\Api\IEntityStructureService;
 use Base3\Memora\Extension\AccessExtension;
 use Base3\Memora\Extension\LoadAccessExtension;
 use Base3\Memora\Api\IMemoraUpdateExtension;
@@ -32,13 +37,14 @@ use Base3\ResourceFoundation\Api\IEntityProfileService;
 use Base3\ResourceFoundation\Exception\AccessDeniedException;
 use Base3\ResourceFoundation\Exception\QueryValidationException;
 
-class MemoraEntityDataService implements IEntityDataService, IMemoraInventoryReader {
+class MemoraEntityDataService implements IEntityDataService, IMemoraInventoryReader, IMemoraEntryReadService {
 
 	public function __construct(
 		private readonly IMemoraQueryService $dataqueryservice,
 		private readonly IClassMap $classmap,
 		private readonly IEntityProfileService $profiles,
-		private readonly IEventManager $events
+		private readonly IEventManager $events,
+		private readonly IEntityStructureService $structure
 	) {}
 
 	public function getEntries(array $options = []): array {
@@ -126,7 +132,7 @@ class MemoraEntityDataService implements IEntityDataService, IMemoraInventoryRea
 		));
 	}
 
-	private function readEntries(array $options, array $extensions): array {
+	private function buildEntryQuery(array $options, array $extensions): array {
 		$query = [
 			'type' => 'select',
 			'fields' => [],
@@ -140,18 +146,14 @@ class MemoraEntityDataService implements IEntityDataService, IMemoraInventoryRea
 			}
 		}
 
-		if (!empty($query['where']) && is_array($query['where'])) {
-			if (!isset($query['where']['type']) && count($query['where']) > 1) {
-				$query['where'] = [
-					'type' => 'op',
-					'operator' => 'AND',
-					'params' => $query['where']
-				];
-			} elseif (empty($query['where'])) {
-				unset($query['where']);
-			}
+		if (isset($query['where']) && array_is_list($query['where'])) {
+			$query['where'] = Q::combine('AND', $query['where']);
 		}
+		return $query;
+	}
 
+	private function readEntries(array $options, array $extensions): array {
+		$query = $this->buildEntryQuery($options, $extensions);
 		$result = $this->dataqueryservice->executeQuery($query);
 		$rows = $result->rows ?? [];
 
@@ -162,6 +164,208 @@ class MemoraEntityDataService implements IEntityDataService, IMemoraInventoryRea
 		}
 
 		return $rows;
+	}
+
+	/** Fail closed if a required native read extension is not available in the class map. */
+	private function getReadQueryExtensions(): array {
+		$extensions = $this->getQueryExtensions();
+		foreach ([
+			'BaseFieldsExtension', 'AccessExtension', 'FilterByCustomSqlExtension', 'FilterByEntryExtension',
+			'FilterByTypeExtension', 'FilterByModuleExtension', 'FilterByTagExtension', 'FilterByArchiveExtension',
+			'FilterBySpecialSearchExtension', 'LoadNameExtension', 'LoadTypeExtension', 'LoadAccessExtension',
+			'LoadDataExtension', 'LoadMetadataExtension', 'LoadTagsExtension', 'DefaultGroupingExtension',
+			'OrderExtension', 'LimitExtension'
+		] as $name) {
+			$class = 'Base3\\Memora\\Extension\\' . $name;
+			if (!array_filter($extensions, static fn($extension): bool => $extension instanceof $class)) {
+				throw new \RuntimeException('Required native read extension unavailable: ' . $name);
+			}
+		}
+		return $extensions;
+	}
+
+	/** The same native selection extensions are used for search, counts, aggregation and every relationship hop. */
+	private function readableIds(EntryReadQuery $builder, array $criteria, int $depth = 0): array {
+		$options = $builder->options($criteria, fn(array $peer, int $level): array => $this->readableIds($builder, $peer, $level), $depth);
+		$query = $this->buildEntryQuery($options, $this->getReadQueryExtensions());
+		$query['fields'] = [['element' => Q::field(Q::ENTRY, 'id')]];
+		$query['distinct'] = true;
+		unset($query['order_by'], $query['limit'], $query['offset'], $query['group_by']);
+		return $query;
+	}
+
+	public function searchReadEntries(array $criteria, array $include, array $order, int $limit, int $offset, bool $includeCount = false, ?array $fields = null): array {
+		$this->validatePage($limit, $offset);
+		$fieldCatalog = new EntryReadFields($this->dataqueryservice, $this->structure);
+		$builder = new EntryReadQuery($fieldCatalog);
+		$options = $builder->options($criteria, fn(array $peer, int $depth): array => $this->readableIds($builder, $peer, $depth));
+		if (!array_is_list($include) || array_diff($include, EntryReadFields::PROJECTION_SECTIONS)) throw new \InvalidArgumentException('Unsupported read projection.');
+		if ($fields !== null && $include !== []) throw new \InvalidArgumentException('Use fields or include, not both.');
+		$projection = $fields === null ? null : $fieldCatalog->projection($fields, $options['type'] ?? []);
+		if ($projection !== null) {
+			$include = $projection['include'];
+			if ($projection['data_by_type'] !== null) $options['readpayloadfields'] = $projection['data_by_type'];
+			if ($projection['metadata_keys'] !== null) $options['readmetadatakeys'] = $projection['metadata_keys'];
+		}
+		$options += ['loadname' => $projection === null || in_array('name', $projection['fields'], true), 'localizedname' => true, 'loadtype' => true, 'readmetadataobjects' => true, 'limitcount' => $limit + 1, 'limitoffset' => $offset];
+		foreach (['data' => 'loaddata', 'system_tags' => 'loadtags', 'metadata' => 'loadmetadata', 'access' => 'loadaccess'] as $name => $option) $options[$option] = in_array($name, $include, true);
+		if (!array_is_list($order) || count($order) > 3) throw new \InvalidArgumentException('Order supports up to three fields.');
+		$orderExpressions = [];
+		$types = $criteria['types'] ?? [];
+		foreach ($order as $item) {
+			if (!is_array($item) || array_diff(array_keys($item), ['field', 'direction']) || !is_string($item['field'] ?? null)) throw new \InvalidArgumentException('Invalid ordering.');
+			$direction = strtoupper((string)($item['direction'] ?? 'ASC'));
+			if (!in_array($direction, ['ASC', 'DESC'], true)) throw new \InvalidArgumentException('Invalid order direction.');
+			if ($item['field'] === 'name') $options['loadname'] = true;
+			[$element, $type] = $builder->field($item['field'], $types);
+			if ($type === 'json') throw new \InvalidArgumentException('JSON objects are not sortable.');
+			$orderExpressions[] = ['element' => $element, 'direction' => $direction];
+		}
+		$orderExpressions[] = ['element' => Q::field(Q::ENTRY, 'id'), 'direction' => 'ASC'];
+		$options['readorder'] = $orderExpressions;
+		$rows = $this->readEntries($options, $this->getReadQueryExtensions());
+		$more = count($rows) > $limit;
+		$items = [];
+		foreach (array_slice($rows, 0, $limit) as $row) $items[] = $this->projectReadRow($row, $fieldCatalog, $include, $projection);
+		return [
+			'items' => $items, 'total' => $includeCount ? $this->countReadEntries($criteria) : null,
+			'limit' => $limit, 'offset' => $offset, 'has_more' => $more, 'next_offset' => $more ? $offset + count($items) : null
+		];
+	}
+
+	public function countReadEntries(array $criteria): int {
+		$builder = new EntryReadQuery(new EntryReadFields($this->dataqueryservice, $this->structure));
+		$query = $this->readableIds($builder, $criteria);
+		$query['fields'] = [['element' => Q::fn('COUNT', Q::field(Q::ENTRY, 'id')) + ['distinct' => true], 'alias' => 'total']];
+		unset($query['distinct']);
+		$rows = $this->dataqueryservice->executeQuery($query)->rows;
+		if (!isset($rows[0]['total']) || !is_numeric($rows[0]['total'])) throw new \RuntimeException('Count query returned no total.');
+		return (int)$rows[0]['total'];
+	}
+
+	public function aggregateReadEntries(array $criteria, array $groupBy, string $operation, ?string $field, int $limit, int $offset): array {
+		$this->validatePage($limit, $offset);
+		if (!array_is_list($groupBy) || count($groupBy) > 2 || count(array_unique($groupBy)) !== count($groupBy)) throw new \InvalidArgumentException('Group by up to two distinct fields.');
+		if (!in_array($operation, ['count', 'sum', 'min', 'max', 'avg'], true)) throw new \InvalidArgumentException('Unsupported aggregation.');
+		$builder = new EntryReadQuery(new EntryReadFields($this->dataqueryservice, $this->structure));
+		$selected = ['type' => 'subquery', 'query' => $this->readableIds($builder, $criteria)];
+		$types = $criteria['types'] ?? [];
+		$table = Q::ENTRY;
+		$id = Q::field($table, 'id');
+		$groups = [];
+		$groupTypes = [];
+		$conditions = [];
+		if (in_array('system_tag', $groupBy, true) || in_array('metadata_key', $groupBy, true)) {
+			if (count($groupBy) !== 1 || $operation !== 'count') throw new \InvalidArgumentException('System tag and metadata key grouping support only count, with one group field.');
+			$table = $groupBy[0] === 'system_tag' ? 'base3system_systag' : 'base3system_sysmetadata';
+			$id = Q::field($table, 'entry_id');
+			$groups[] = Q::field($table, $groupBy[0] === 'system_tag' ? 'tag' : 'name');
+			$groupTypes[] = 'string';
+			if ($groupBy[0] === 'metadata_key') $conditions[] = EntryReadFields::metadataKeyCondition($groups[0]);
+		} else {
+			foreach ($groupBy as $group) {
+				if (!is_string($group)) throw new \InvalidArgumentException('Invalid group field.');
+				if (in_array($group, ['created_month', 'changed_month'], true)) {
+					$groups[] = Q::fn('DATE_FORMAT', Q::field(Q::ENTRY, substr($group, 0, -6)), '%Y-%m');
+					$groupTypes[] = 'string';
+					continue;
+				}
+				if ($group === 'name') throw new \InvalidArgumentException('Group by type or typed name, not a localized display name.');
+				[$expression, $type] = $builder->field($group, $types);
+				if ($type === 'json') throw new \InvalidArgumentException('JSON objects cannot be grouped.');
+				$groups[] = $expression;
+				$groupTypes[] = $type === 'uuid' ? 'string' : $type;
+			}
+		}
+		$conditions[] = Q::op('IN', $id, $selected);
+		$entries = Q::fn('COUNT', $id) + ['distinct' => true];
+		$value = $entries;
+		if ($operation !== 'count') {
+			if ($field === null || in_array($field, ['entry_id'], true)) throw new \InvalidArgumentException('Select a numeric measure field.');
+			[$expression, $type] = $builder->field($field, $types);
+			if (!in_array($type, EntryReadFields::NUMERIC_TYPES, true)) throw new \InvalidArgumentException('Numeric measure required.');
+			$value = Q::fn(strtoupper($operation), $expression);
+		}
+		$query = ['type' => 'select', 'table' => $table, 'fields' => [], 'where' => Q::combine('AND', $conditions)];
+		foreach ($groups as $index => $expression) {
+			$query['fields'][] = ['element' => $expression, 'alias' => 'group_' . $index];
+			$query['group_by'][] = $expression;
+			$query['order_by'][] = ['element' => $expression, 'direction' => 'ASC'];
+		}
+		$query['fields'][] = ['element' => $entries, 'alias' => 'entry_count'];
+		$query['fields'][] = ['element' => $value, 'alias' => 'value'];
+		$query['limit'] = $limit + 1;
+		$query['offset'] = $offset;
+		$rows = $this->dataqueryservice->executeQuery($query)->rows;
+		$items = [];
+		foreach (array_slice($rows, 0, $limit) as $row) {
+			$group = new \stdClass();
+			foreach ($groupBy as $index => $name) $group->{$name} = EntryReadFields::normalize($row['group_' . $index] ?? null, $groupTypes[$index]);
+			$items[] = ['group' => $group, 'entry_count' => (int)$row['entry_count'], 'value' => $row['value'] === null ? null : ($operation === 'count' ? (int)$row['value'] : (float)$row['value'])];
+		}
+		$more = count($rows) > $limit;
+		return ['items' => $items, 'limit' => $limit, 'offset' => $offset, 'has_more' => $more, 'next_offset' => $more ? $offset + count($items) : null];
+	}
+
+	public function getReadFields(string $type): array {
+		$definition = (new EntryReadFields($this->dataqueryservice, $this->structure))->definition($type);
+		$out = [];
+		foreach ($definition['fields'] as $name => $meta) {
+			$kind = strtolower($meta->type);
+			$operators = ['exists'];
+			if ($kind !== 'json') {
+				$operators = ['eq', 'ne', 'in', 'exists'];
+				if (in_array($kind, [...EntryReadFields::NUMERIC_TYPES, ...EntryReadFields::DATE_TYPES], true)) array_push($operators, 'gt', 'gte', 'lt', 'lte');
+				if (in_array($kind, EntryReadFields::TEXT_TYPES, true)) array_push($operators, 'contains', 'prefix', 'keyword', 'phrase');
+			}
+			$out[] = ['field' => 'data.' . $name, 'type' => $kind, 'description' => $meta->description ?? '', 'nullable' => $meta->nullable, 'operators' => $operators];
+		}
+		return $out;
+	}
+
+	private function validatePage(int $limit, int $offset): void {
+		if ($limit < 1 || $limit > 100 || $offset < 0 || $offset > 10000000) throw new \InvalidArgumentException('Invalid page size or offset.');
+	}
+
+	private function projectReadRow(array $row, EntryReadFields $fields, array $include, ?array $projection): array {
+		$type = (string)($row['type'] ?? '');
+		$uuid = strtoupper((string)($row['uuid'] ?? ''));
+		if ((int)($row['id'] ?? 0) <= 0 || !preg_match('/^[0-9A-F]{32}$/D', $uuid) || $type === '') throw new \RuntimeException('Native entry identity is incomplete.');
+		$data = null;
+		if (in_array('data', $include, true)) {
+			$data = new \stdClass();
+			$definition = $fields->definition($type);
+			if ($projection !== null && $projection['data_keys'] !== null) {
+				foreach ($projection['data_keys'] as $name) {
+					$meta = $definition['fields'][$name] ?? null;
+					$data->{$name} = $meta === null ? null : EntryReadFields::normalize($row['data'][$name] ?? null, $meta->type);
+				}
+			} else {
+				foreach ($definition['fields'] as $name => $meta) {
+					if (array_key_exists($name, $row['data'] ?? [])) $data->{$name} = EntryReadFields::normalize($row['data'][$name], $meta->type);
+				}
+			}
+		}
+		$metadata = null;
+		if (in_array('metadata', $include, true)) {
+			$metadata = EntryReadFields::redactJson((object)($row['metadata'] ?? []));
+			if ($projection !== null && $projection['metadata_keys'] !== null) {
+				$selected = new \stdClass();
+				foreach ($projection['metadata_keys'] as $name) $selected->{$name} = $metadata->{$name} ?? null;
+				$metadata = $selected;
+			}
+		}
+		$item = [
+			'entry_id' => (int)$row['id'], 'entry_uuid' => $uuid, 'type' => $type,
+			'name' => isset($row['name']) ? (string)$row['name'] : null,
+			'archive' => (bool)$row['archive'], 'dellock' => (bool)$row['dellock'],
+			'created' => isset($row['created']) ? (string)$row['created'] : null, 'changed' => isset($row['changed']) ? (string)$row['changed'] : null,
+			'etag' => isset($row['etag']) ? strtoupper((string)$row['etag']) : null,
+			'data' => $data, 'metadata' => $metadata,
+			'system_tags' => in_array('system_tags', $include, true) ? array_values(array_map('strval', $row['tags'] ?? [])) : null,
+			'access' => in_array('access', $include, true) ? (string)($row['access'] ?? 'none') : null
+		];
+		return $projection === null ? $item : array_intersect_key($item, array_flip($projection['fields']));
 	}
 
 	public function getEntry(int|string $id, array $options = []): ?array {

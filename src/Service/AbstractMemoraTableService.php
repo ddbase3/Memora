@@ -41,7 +41,7 @@ abstract class AbstractMemoraTableService {
 			$query['where'] = $where;
 		}
 		if (!empty($order)) {
-			$query['order'] = $order;
+			$query['order_by'] = $order;
 		}
 		if ($limit !== null) {
 			$query['limit'] = $limit;

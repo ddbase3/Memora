@@ -19,7 +19,8 @@ db.executescript('''CREATE TABLE base3system_sysentry(id INTEGER,uuid,archive,de
 CREATE TABLE base3system_systype(id INTEGER, alias TEXT);
 CREATE TABLE base3system_sysname(entry_id INTEGER,lang_id INTEGER,name TEXT);
 CREATE TABLE base3system_sysuseraccess(entry_id INTEGER,user_id INTEGER,mode TEXT);
-CREATE TABLE base3system_sysgroupaccess(entry_id INTEGER,group_id INTEGER);
+CREATE TABLE base3system_sysgroupaccess(entry_id INTEGER,group_id INTEGER,mode TEXT);
+CREATE TABLE base3system_systagdesc(tag TEXT,description TEXT);
 CREATE TABLE base3system_systag(entry_id INTEGER,tag TEXT);
 CREATE TABLE base3system_systypedesc(type_id INTEGER,lang_id INTEGER,name TEXT);
 CREATE TABLE base3system_sysuser(id INTEGER,lang_id INTEGER);
@@ -31,12 +32,13 @@ INSERT INTO base3system_sysuser VALUES(42,2);''')
 for i in range(1, 21):
 	db.execute('INSERT INTO base3system_sysentry VALUES (?,"uuid",?,0,0,"etag","date","date",?)', (i, int(i in (6, 19)), {9: 2, 10: 2, 12: 3, 13: 4}.get(i, 1)))
 	db.execute('INSERT INTO base3system_sysname VALUES(?,1,?)', (i, f'Default {i}'))
-	db.execute('INSERT INTO base3system_sysuseraccess VALUES(?,?,?)', (i, 99 if i in (4, 8, 10, 20) else 42 if i in (3, 7) else 1, 'owner' if i in (4, 8, 10, 20) else 'view'))
+	db.execute('INSERT INTO base3system_sysuseraccess VALUES(?,?,?)', (i, 99 if i in (4, 8, 10, 20) else 42 if i in (3, 7) else 1, 'owner' if i in (4, 8, 10, 20) else 'visitor'))
 	if i <= 6 or i == 8:
 		db.execute('INSERT INTO base3system_syssearch VALUES(?,?,756)', (i, 3 if i == 5 else 1))
 		db.execute('INSERT INTO base3system_syssearch VALUES(?,1,246)', (i,))
 db.executescript('''INSERT INTO base3system_sysname VALUES(2,2,'Current 2');
-INSERT INTO base3system_sysgroupaccess VALUES(8,3);
+INSERT INTO base3system_sysgroupaccess VALUES(8,3,'visitor');
+DELETE FROM base3system_sysuseraccess WHERE entry_id=8;
 INSERT INTO base3system_entrytag VALUES(9,'Müler Nacht'),(10,'Müler Nacht');
 INSERT INTO base3system_sysallocview VALUES(7,9),(4,10),(14,10);
 INSERT INTO base3system_systype VALUES(3,'type3'),(4,'type4');

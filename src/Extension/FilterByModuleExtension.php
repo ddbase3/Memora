@@ -20,6 +20,7 @@ namespace Base3\Memora\Extension;
 use Base3\CoreFoundation\Api\ISortable;
 use Base3\Memora\Api\IMemoraQueryExtension;
 use Base3\Memora\Api\IMemoraQueryService;
+use Base3\Memora\Query\EntryQueryExpression as Q;
 
 class FilterByModuleExtension implements IMemoraQueryExtension, ISortable {
 
@@ -130,18 +131,7 @@ class FilterByModuleExtension implements IMemoraQueryExtension, ISortable {
 					'alias' => 'tag'
 				]
 			],
-			'where' => [
-				'type' => 'op',
-				'operator' => count($modules) === 1 ? '=' : 'IN',
-				'params' => [
-					[
-						'type' => 'fld',
-						'table' => 'base3system_sysmodule',
-						'field' => 'module'
-					],
-					count($modules) === 1 ? $modules[0] : $modules
-				]
-			]
+			'where' => Q::textIn(Q::field('base3system_sysmodule', 'module'), $modules)
 		]);
 
 		foreach (($result->rows ?? []) as $row) {
@@ -192,22 +182,7 @@ class FilterByModuleExtension implements IMemoraQueryExtension, ISortable {
 			];
 		}
 
-		foreach (($definition['tags'] ?? []) as $tagIndex => $tag) {
-			$params[] = [
-				'type' => 'op',
-				'operator' => '=',
-				'params' => [
-					[
-						'type' => 'fld',
-						'table' => 'base3system_systag',
-						'tablealias' => 'modtag_' . $moduleIndex . '_' . $tagIndex,
-						'field' => 'tag',
-						'variant' => 'required'
-					],
-					$tag
-				]
-			];
-		}
+		foreach (($definition['tags'] ?? []) as $tag) $params[] = Q::tag($tag);
 
 		if (empty($params)) {
 			return null;

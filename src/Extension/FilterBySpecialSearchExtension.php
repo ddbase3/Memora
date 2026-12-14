@@ -8,6 +8,7 @@ use Base3\Memora\Api\IMemoraQueryExtension;
 use Base3\Memora\Dto\VerifiedResourceQuery;
 use Base3\Memora\Search\SearchIndexWords;
 use Base3\Memora\Search\SearchQueryLanguage;
+use Base3\Memora\Query\EntryQueryExpression as Q;
 
 /** Extends the existing entry query, before ordering/limit and without replacing its ACL. */
 final class FilterBySpecialSearchExtension implements IMemoraQueryExtension, ISortable {
@@ -32,14 +33,17 @@ final class FilterBySpecialSearchExtension implements IMemoraQueryExtension, ISo
 			return $query;
 		}
 		$userId = (int)($this->usermanager->getUser()?->id ?? 0);
+		$mode = $options['specialsearchmode'] ?? 'auto';
+		if (!in_array($mode, ['auto', 'phonetic'], true)) throw new \InvalidArgumentException('specialsearch.mode');
 		foreach ($terms as $term) {
-			$matches = [
+			$matches = $mode === 'phonetic' ? [] : [
 				$this->inQuery($id, 'base3system_systag', 'entry_id', $this->contains('base3system_systag', 'tag', $term)),
 				$this->inQuery($this->field('base3system_sysentry', 'type_id'), 'base3system_systypedesc', 'type_id', $this->op('AND',
 					SearchQueryLanguage::condition('base3system_systypedesc', $userId),
 					$this->contains('base3system_systypedesc', 'name', $term)
 				)),
-				$this->linkedTagMatch($term, $options)
+				$this->linkedTagMatch($term, $options),
+				$this->inQuery($id, 'base3system_systag', 'entry_id', Q::op('IN', Q::field('base3system_systag', 'tag'), Q::subquery('base3system_systagdesc', 'tag', Q::contains(Q::field('base3system_systagdesc', 'description'), $term))))
 			];
 			$code = SearchIndexWords::queryCode($term);
 			if ($code !== '') {
@@ -48,7 +52,7 @@ final class FilterBySpecialSearchExtension implements IMemoraQueryExtension, ISo
 					$this->op('LIKE', $this->field('base3system_syssearch', 'word'), '%' . $code)
 				));
 			}
-			$query['where'][] = $this->op('OR', ...$matches);
+			$query['where'][] = Q::combine('OR', $matches);
 		}
 		return $query;
 	}

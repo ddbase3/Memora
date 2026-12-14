@@ -19,66 +19,39 @@ namespace Base3\Memora\Extension;
 
 use Base3\CoreFoundation\Api\ISortable;
 use Base3\Memora\Api\IMemoraQueryExtension;
+use Base3\Memora\Api\IMemoraQueryService;
+use Base3\Memora\Query\EntryQueryExpression as Q;
 
 class LoadTagsExtension implements IMemoraQueryExtension, ISortable {
 
-	// Implementation of IMemoraQueryExtension
+	public function __construct(private readonly IMemoraQueryService $dataqueryservice) {}
 
-	public function isApplicable(array $options): bool {
-		return !empty($options['loadtags']);
-	}
-
-	public function applyToQuery(array $query, array $options): array {
-		// Add tag aggregation field
-		$query['fields'][] = [
-			'element' => [
-				'type' => 'fn',
-				'function' => 'GROUP_CONCAT',
-				'params' => [
-					[
-						'type' => 'fld',
-						'table' => 'base3system_systag',
-						'field' => 'tag',
-						'variant' => 'optional'
-					]
-				]
-			],
-			'alias' => 'tags'
-		];
-
-		return $query;
-	}
+	public function isApplicable(array $options): bool { return !empty($options['loadtags']); }
+	public function applyToQuery(array $query, array $options): array { return $query; }
 
 	public function processResult(array $rows, array $options): array {
+		$tags = [];
+		$table = 'base3system_systag';
+		foreach (array_chunk(array_values(array_unique(array_map('intval', array_column($rows, 'id')))), 500) as $ids) {
+			foreach ($this->dataqueryservice->executeQuery([
+				'type' => 'select', 'table' => $table,
+				'fields' => [['element' => Q::field($table, 'entry_id'), 'alias' => 'entry_id'], ['element' => Q::field($table, 'tag'), 'alias' => 'tag']],
+				'where' => Q::op('IN', Q::field($table, 'entry_id'), ...$ids)
+			])->rows as $tag) $tags[(int)$tag['entry_id']][] = (string)$tag['tag'];
+		}
 		foreach ($rows as &$row) {
-			$row['tags'] = $this->normalizeTags($row['tags'] ?? null);
+			$row['tags'] = $this->normalizeTags($tags[(int)$row['id']] ?? []);
+			sort($row['tags'], SORT_STRING);
 		}
 		unset($row);
-
 		return $rows;
 	}
 
 	protected function normalizeTags(mixed $value): array {
-		if ($value === null || $value === '') {
-			return [];
-		}
-
-		if (is_array($value)) {
-			$tags = $value;
-		} else {
-			$tags = explode(',', (string) $value);
-		}
-
-		$tags = array_map('trim', $tags);
-		$tags = array_filter($tags, static fn(string $tag): bool => $tag !== '');
-		$tags = array_unique($tags);
-
-		return array_values($tags);
+		if ($value === null || $value === '') return [];
+		$tags = is_array($value) ? $value : explode(',', (string)$value);
+		return array_values(array_unique(array_filter(array_map('trim', $tags), static fn(string $tag): bool => $tag !== '')));
 	}
 
-	// Implementation of ISortable
-
-	public function getPriority(): int {
-		return 850;
-	}
+	public function getPriority(): int { return 850; }
 }

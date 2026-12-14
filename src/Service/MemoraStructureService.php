@@ -18,9 +18,14 @@
 namespace Base3\Memora\Service;
 
 use Base3\Memora\Api\IMemoraQueryService;
+use Base3\Memora\Api\IMemoraTypeCatalog;
 use Base3\ResourceFoundation\Api\IEntityStructureService;
 
-class MemoraStructureService extends AbstractMemoraTableService implements IEntityStructureService {
+class MemoraStructureService extends AbstractMemoraTableService implements IEntityStructureService, IMemoraTypeCatalog {
+
+	public function getTypeDescriptions(): array {
+		return $this->fetchRows('base3system_systypedesc', ['type_id', 'lang_id', 'name', 'description']);
+	}
 
 	public function getTypes(): array {
 		return $this->fetchRows(

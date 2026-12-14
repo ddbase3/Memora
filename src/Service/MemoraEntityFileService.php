@@ -134,7 +134,17 @@ class MemoraEntityFileService implements IEntityFileService {
 			return null;
 		}
 
+		// Optional bounded reads use storage metadata, not client-supplied entry size.
+		if (array_key_exists('max_bytes', $options)) {
+			$max = $options['max_bytes'];
+			if (!is_int($max) || $max < 1) throw new \InvalidArgumentException('Invalid file read size limit.');
+			$stat = $this->filestorage->stat($tmpname);
+			if (!is_int($stat['size'] ?? null) || $stat['size'] < 0 || $stat['size'] > $max) {
+				throw new \LengthException('File exceeds the bounded read limit or its size is unavailable.');
+			}
+		}
 		$content = $this->filestorage->read($tmpname);
+		if (isset($max) && strlen($content) > $max) throw new \LengthException('File changed during the bounded read.');
 		$encoding = strtolower((string)($options['encoding'] ?? 'base64'));
 
 		return match ($encoding) {

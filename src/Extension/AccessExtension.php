@@ -25,14 +25,11 @@ use Base3\CoreFoundation\Authorization\Dto\AuthorizationRequest;
 use Base3\Memora\Api\IMemoraRoleResolver;
 use Base3\Memora\Api\IMemoraQueryExtension;
 use Base3\Memora\Dto\VerifiedResourceQuery;
+use Base3\Memora\Query\EntryQueryExpression as Q;
 
 class AccessExtension implements IMemoraQueryExtension, ISortable {
 
-	/** Default public (unauthenticated) user ID */
 	private const DEFAULT_USER_ID = 1;
-
-	/** Default group ID for all authenticated members */
-	private const DEFAULT_GROUP_ID = 1;
 
 	public function __construct(
 		private readonly IUsermanager $usermanager,
@@ -41,72 +38,52 @@ class AccessExtension implements IMemoraQueryExtension, ISortable {
 	) {}
 
 	public function isApplicable(array $options): bool {
-		return !$this->isVerifiedTechnicalQuery($options) && !$this->hasEntryAdminPermission();
+		return !$this->isVerifiedTechnicalQuery($options) && !self::hasEntryAdminPermission($this->authorization);
 	}
 
 	public function applyToQuery(array $query, array $options): array {
-		$user = $this->usermanager->getUser();
-
-		$conditions = [
-			$this->buildPublicUserAccessCondition()
-		];
-
-		if ($user && !empty($user->id)) {
-			$conditions[] = [ 'type' => 'op', 'operator' => '=', 'params' => [
-				[ 'type' => 'fld', 'table' => 'base3system_sysuseraccess', 'field' => 'user_id', 'variant' => 'required' ],
-				$user->id
-			]];
-		}
-
-		$groupIds = $this->roles->getCurrentGroupIds();
-		if (!empty($groupIds)) {
-			$conditions[] = [ 'type' => 'op', 'operator' => 'IN', 'params' => [
-				[ 'type' => 'fld', 'table' => 'base3system_sysgroupaccess', 'field' => 'group_id', 'variant' => 'optional' ],
-				$groupIds
-			]];
-		}
-
-		$query['where'][] = [
-			'type' => 'op',
-			'operator' => 'OR',
-			'params' => $conditions
-		];
-
+		$query['where'][] = self::grantCondition($this->usermanager, $this->roles, false);
 		return $query;
 	}
 
-	public function processResult(array $rows, array $options): array {
-		return $rows;
+	/** Native grant predicate, also used for the access projection of the same entries.
+	 * Each grant is tested independently, so a group grant requires no user-grant row.
+	 * @param IUsermanager $users Trusted current native actor.
+	 * @param IMemoraRoleResolver $roles Existing native group membership resolver.
+	 * @param bool $edit Whether a write-capable grant is required.
+	 * @return array Structured predicate on the native entry ID.
+	 */
+	public static function grantCondition(IUsermanager $users, IMemoraRoleResolver $roles, bool $edit): array {
+		$userTable = 'base3system_sysuseraccess';
+		$groupTable = 'base3system_sysgroupaccess';
+		$userId = (int)($users->getUser()?->id ?? 0);
+		$publicModes = $edit ? ['moderator'] : ['visitor', 'moderator'];
+		$ownModes = $edit ? ['moderator', 'owner'] : ['visitor', 'moderator', 'owner'];
+		$conditions = [Q::entryIn($userTable, 'entry_id', Q::op('AND',
+			Q::op('=', Q::field($userTable, 'user_id'), self::DEFAULT_USER_ID),
+			Q::op('IN', Q::field($userTable, 'mode'), ...$publicModes)
+		))];
+		if ($userId > self::DEFAULT_USER_ID) $conditions[] = Q::entryIn($userTable, 'entry_id', Q::op('AND',
+			Q::op('=', Q::field($userTable, 'user_id'), $userId),
+			Q::op('IN', Q::field($userTable, 'mode'), ...$ownModes)
+		));
+		$groups = array_values(array_filter(array_map('intval', $roles->getCurrentGroupIds()), static fn(int $id): bool => $id > 0));
+		if ($groups !== []) $conditions[] = Q::entryIn($groupTable, 'entry_id', Q::op('AND',
+			Q::op('IN', Q::field($groupTable, 'group_id'), ...$groups),
+			Q::op('IN', Q::field($groupTable, 'mode'), ...($edit ? ['moderator'] : ['visitor', 'moderator', 'owner']))
+		));
+		return Q::combine('OR', $conditions);
+	}
+
+	public static function hasEntryAdminPermission(IAuthorizationService $authorization): bool {
+		return $authorization->decide(new AuthorizationRequest('base3', Permission::for('entry', 'admin')))->isAllowed();
 	}
 
 	private function isVerifiedTechnicalQuery(array $options): bool {
-        $marker = $options['__memora_verified_resource_query'] ?? null;
-        return $marker instanceof VerifiedResourceQuery &&
-            is_array($options['filter'] ?? null) && $marker->matches($options['filter']);
-    }
-
-	private function buildPublicUserAccessCondition(): array {
-		return [
-			'type' => 'op',
-			'operator' => 'AND',
-			'params' => [
-				[ 'type' => 'op', 'operator' => '=', 'params' => [
-					[ 'type' => 'fld', 'table' => 'base3system_sysuseraccess', 'field' => 'user_id', 'variant' => 'required' ],
-					self::DEFAULT_USER_ID
-				]],
-				[ 'type' => 'op', 'operator' => '!=', 'params' => [
-					[ 'type' => 'fld', 'table' => 'base3system_sysuseraccess', 'field' => 'mode', 'variant' => 'required' ],
-					'owner'
-				]]
-			]
-		];
+		$marker = $options['__memora_verified_resource_query'] ?? null;
+		return $marker instanceof VerifiedResourceQuery && is_array($options['filter'] ?? null) && $marker->matches($options['filter']);
 	}
 
-	private function hasEntryAdminPermission(): bool {
-		return $this->authorization->decide(new AuthorizationRequest('base3', Permission::for('entry', 'admin')))->isAllowed();
-	}
-
-	public function getPriority(): int {
-		return 780;
-	}
+	public function processResult(array $rows, array $options): array { return $rows; }
+	public function getPriority(): int { return 780; }
 }

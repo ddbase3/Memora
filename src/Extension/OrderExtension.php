@@ -28,6 +28,10 @@ class OrderExtension implements IMemoraQueryExtension, ISortable {
 	}
 
 	public function applyToQuery(array $query, array $options): array {
+		if (isset($options['readorder'])) {
+			$query['order_by'] = $options['readorder'];
+			return $query;
+		}
 		// Apply default or user-defined ordering
 		$field = $options['orderfield'] ?? 'id';
 		$direction = strtoupper($options['orderdir'] ?? 'DESC');
@@ -43,6 +47,10 @@ class OrderExtension implements IMemoraQueryExtension, ISortable {
 			]
 		];
 
+		if ($field !== 'id') $query['order_by'][] = [
+			'element' => ['type' => 'fld', 'table' => 'base3system_sysentry', 'field' => 'id'],
+			'direction' => 'ASC'
+		];
 		return $query;
 	}
 

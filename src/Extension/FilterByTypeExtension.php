@@ -19,42 +19,19 @@ namespace Base3\Memora\Extension;
 
 use Base3\CoreFoundation\Api\ISortable;
 use Base3\Memora\Api\IMemoraQueryExtension;
+use Base3\Memora\Query\EntryQueryExpression as Q;
 
 class FilterByTypeExtension implements IMemoraQueryExtension, ISortable {
 
-	// Implementation of IMemoraQueryExtension
-
-	public function isApplicable(array $options): bool {
-		return !empty($options['type']);
-	}
+	public function isApplicable(array $options): bool { return !empty($options['type']); }
 
 	public function applyToQuery(array $query, array $options): array {
-		// Add filter by type alias (supports single or multiple types)
-		$types = is_array($options['type']) ? $options['type'] : [$options['type']];
-		$query['where'][] = [
-			'type' => 'op',
-			'operator' => count($types) === 1 ? '=' : 'IN',
-			'params' => [
-				[
-					'type' => 'fld',
-					'table' => 'base3system_systype',
-					'field' => 'alias',
-					'variant' => 'required'
-				],
-				count($types) === 1 ? $types[0] : $types
-			]
-		];
+		$table = 'base3system_systype';
+		$values = array_map('strval', array_values((array)$options['type']));
+		$query['where'][] = Q::op('IN', Q::field(Q::ENTRY, 'type_id'), Q::subquery($table, 'id', Q::textIn(Q::field($table, 'alias'), $values)));
 		return $query;
 	}
 
-	public function processResult(array $rows, array $options): array {
-		// No postprocessing required for type filter
-		return $rows;
-	}
-	
-	// Implementation of ISortable
-
-	public function getPriority(): int {
-		return 110;
-	}
+	public function processResult(array $rows, array $options): array { return $rows; }
+	public function getPriority(): int { return 110; }
 }

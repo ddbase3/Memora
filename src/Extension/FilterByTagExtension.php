@@ -19,109 +19,24 @@ namespace Base3\Memora\Extension;
 
 use Base3\CoreFoundation\Api\ISortable;
 use Base3\Memora\Api\IMemoraQueryExtension;
+use Base3\Memora\Query\EntryQueryExpression as Q;
 
 class FilterByTagExtension implements IMemoraQueryExtension, ISortable {
 
 	public function isApplicable(array $options): bool {
-		return !empty($options['tag'])
-			|| !empty($options['intag'])
-			|| !empty($options['excludetag']);
+		return !empty($options['tag']) || !empty($options['intag']) || !empty($options['excludetag']);
 	}
 
 	public function applyToQuery(array $query, array $options): array {
-		// --- tag: AND-filter for each tag value ---
-		if (!empty($options['tag'])) {
-			$tags = is_array($options['tag']) ? $options['tag'] : [$options['tag']];
-			foreach ($tags as $i => $tag) {
-				$query['where'][] = [
-					'type' => 'op',
-					'operator' => '=',
-					'params' => [
-						[
-							'type' => 'fld',
-							'table' => 'base3system_systag',
-							'tablealias' => 'tag' . $i,
-							'field' => 'tag',
-							'variant' => 'required'
-						],
-						$tag
-					]
-				];
-			}
+		$table = 'base3system_systag';
+		foreach ((array)($options['tag'] ?? []) as $tag) $query['where'][] = Q::tag((string)$tag);
+		foreach (['intag' => false, 'excludetag' => true] as $key => $negate) {
+			$tags = array_map('strval', array_values((array)($options[$key] ?? [])));
+			if ($tags !== []) $query['where'][] = Q::entryIn($table, 'entry_id', Q::textIn(Q::field($table, 'tag'), $tags), $negate);
 		}
-
-		// --- intag: OR-based IN filter ---
-		if (!empty($options['intag'])) {
-			$tags = is_array($options['intag']) ? $options['intag'] : [$options['intag']];
-			$query['where'][] = [
-				'type' => 'op',
-				'operator' => 'IN',
-				'params' => [
-					[
-						'type' => 'fld',
-						'table' => 'base3system_systag',
-						'field' => 'tag',
-						'variant' => 'optional'
-					],
-					$tags
-				]
-			];
-		}
-
-		// --- excludetag: anti-filter for entries having any of the excluded tags ---
-		if (!empty($options['excludetag'])) {
-			$tags = is_array($options['excludetag']) ? $options['excludetag'] : [$options['excludetag']];
-			$query['where'][] = [
-				'type' => 'op',
-				'operator' => 'NOT IN',
-				'params' => [
-					[
-						'type' => 'fld',
-						'table' => 'base3system_sysentry',
-						'field' => 'id'
-					],
-					[
-						'type' => 'subquery',
-						'query' => [
-							'type' => 'select',
-							'fields' => [
-								[
-									'element' => [
-										'type' => 'fld',
-										'table' => 'base3system_systag',
-										'field' => 'entry_id'
-									]
-								]
-							],
-							'table' => 'base3system_systag',
-							'where' => [
-								'type' => 'op',
-								'operator' => 'IN',
-								'params' => [
-									[
-										'type' => 'fld',
-										'table' => 'base3system_systag',
-										'field' => 'tag'
-									],
-									$tags
-								]
-							]
-						]
-					]
-				]
-			];
-		}
-
 		return $query;
 	}
 
-	public function processResult(array $rows, array $options): array {
-		// No postprocessing required for tag filters
-		return $rows;
-	}
-
-	public function getPriority(): int {
-		// Execute after basic filters, before grouping
-		return 130;
-	}
+	public function processResult(array $rows, array $options): array { return $rows; }
+	public function getPriority(): int { return 130; }
 }

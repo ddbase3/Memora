@@ -19,4 +19,11 @@ SELECT
 	IF(SUM(LOCATE(CAST(CHAR(37,95,92,39) AS CHAR CHARACTER SET utf8mb4), CAST(unicode_text AS CHAR CHARACTER SET utf8mb4)) > 0) = 1, 'PASS', 'FAIL') AS literal_punctuation,
 	IF(SUM(LOCATE(CAST(CHAR(37,95,92,39) AS CHAR CHARACTER SET utf8mb4), CAST(general_text AS CHAR CHARACTER SET utf8mb4)) > 0) = 0, 'PASS', 'FAIL') AS no_wildcard_match
 FROM memora_search_collation_fixture;
+-- Exact and list predicates used by the shared type, module and structural tag filters.
+SELECT
+	IF(SUM(CAST(unicode_text AS CHAR CHARACTER SET utf8mb4) = CAST(CHAR(101,109,109,97) AS CHAR CHARACTER SET utf8mb4)) = 1, 'PASS', 'FAIL') AS unicode_identifier,
+	IF(SUM(CAST(general_text AS CHAR CHARACTER SET utf8mb4) = CAST(CHAR(101,109,109,97) AS CHAR CHARACTER SET utf8mb4)) = 1, 'PASS', 'FAIL') AS general_identifier,
+	IF(SUM(CAST(unicode_text AS CHAR CHARACTER SET utf8mb4) IN (CAST(CHAR(101,109,109,97) AS CHAR CHARACTER SET utf8mb4), CAST(CHAR(109,195,188,108,101,114) AS CHAR CHARACTER SET utf8mb4))) = 2, 'PASS', 'FAIL') AS unicode_identifier_list,
+	IF(SUM(CAST(general_text AS CHAR CHARACTER SET utf8mb4) IN (CAST(CHAR(101,109,109,97) AS CHAR CHARACTER SET utf8mb4), CAST(CHAR(109,195,188,108,101,114) AS CHAR CHARACTER SET utf8mb4))) = 2, 'PASS', 'FAIL') AS general_identifier_list
+FROM memora_search_collation_fixture;
 DROP TEMPORARY TABLE memora_search_collation_fixture;
