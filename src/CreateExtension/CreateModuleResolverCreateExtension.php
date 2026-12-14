@@ -20,6 +20,7 @@ namespace Base3\Memora\CreateExtension;
 use Base3\CoreFoundation\Api\ISortable;
 use Base3\Memora\Api\IMemoraCreateExtension;
 use Base3\Memora\Api\IMemoraQueryService;
+use Base3\Memora\Query\EntryQueryExpression as Q;
 
 class CreateModuleResolverCreateExtension implements IMemoraCreateExtension, ISortable {
 
@@ -163,18 +164,7 @@ class CreateModuleResolverCreateExtension implements IMemoraCreateExtension, ISo
 					'alias' => 'tag'
 				]
 			],
-			'where' => [
-				'type' => 'op',
-				'operator' => '=',
-				'params' => [
-					[
-						'type' => 'fld',
-						'table' => 'base3system_sysmodule',
-						'field' => 'module'
-					],
-					$module
-				]
-			]
+			'where' => Q::textEquals(Q::field('base3system_sysmodule', 'module'), $module)
 		]);
 
 		$rows = $result->rows ?? [];

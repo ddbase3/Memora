@@ -18,6 +18,7 @@
 namespace Base3\Memora\Service;
 
 use Base3\CoreFoundation\Authorization\Api\IAuthorizationService;
+use Base3\CoreFoundation\Usermanager\Api\IUsermanager;
 use Base3\CoreFoundation\Authorization\Dto\AuthorizationDecision;
 use Base3\CoreFoundation\Authorization\Dto\AuthorizationRequest;
 use Base3\ResourceFoundation\Api\IEntityDataService;
@@ -26,13 +27,20 @@ use InvalidArgumentException;
 /** XRM entry decisions delegate to the authoritative Memora query/access pipeline. */
 final class MemoraResourceAuthorizationService implements IAuthorizationService {
 
-	public function __construct(private readonly IEntityDataService $entries) {}
+	public function __construct(private readonly IEntityDataService $entries, private readonly IUsermanager $users) {}
 
 	public function getDefaultAuthority(): string { return 'xrm'; }
 
 	public function decide(AuthorizationRequest $request): AuthorizationDecision {
 		if ($request->authority !== 'xrm') return AuthorizationDecision::indeterminate('unknown_authority');
 		if ($request->subject !== null || $request->onBehalfOf !== null) return AuthorizationDecision::deny('unsupported_principal');
+		if ($request->permission->scope === 'entry' && $request->permission->permission === 'create' && $request->resource === null) {
+			try {
+				$user = $this->users->getUser();
+				if ($user && ctype_digit((string)$user->id) && (int)$user->id > 1) return AuthorizationDecision::allow('native_entry_creator');
+			} catch (\Throwable) { return AuthorizationDecision::indeterminate('native_actor_unavailable'); }
+			return AuthorizationDecision::deny('native_actor_required');
+		}
 		$resource = $request->resource;
 		if ($resource === null || $resource->type !== 'entry' || !ctype_digit((string)$resource->id) || (int)$resource->id <= 0) {
 			return AuthorizationDecision::deny('invalid_entry_resource');

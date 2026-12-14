@@ -40,7 +40,11 @@ class LoadNameExtension implements IMemoraQueryExtension, ISortable {
 		$name = [
 			'type' => 'fld', 'table' => 'base3system_sysname', 'field' => 'name', 'variant' => 'optional'
 		];
-		if (array_key_exists('specialsearch', $options) || !empty($options['localizedname'])) {
+		if (isset($options['name_lang_id'])) {
+			$lang = $options['name_lang_id'];
+			if (!is_int($lang) || $lang < 1) throw new \InvalidArgumentException('Invalid native name language.');
+			$name = $this->nameForLanguage($name, $lang, 'native_name_language');
+		} elseif (array_key_exists('specialsearch', $options) || !empty($options['localizedname'])) {
 			// Suggest uses the historic current-language/default-language precedence.
 			$userId = (int)($this->usermanager->getUser()?->id ?? 0);
 			$lang = SearchQueryLanguage::DEFAULT_ID;

@@ -23,7 +23,7 @@ use Base3\CoreFoundation\Usermanager\Permission;
 use Base3\Memora\Api\IMemoraQueryService;
 use Base3\Memora\Service\MemoraEntryAuthorizationAdministrationService;
 use PHPUnit\Framework\TestCase;
-use Base3\ResourceFoundation\Api\IEntityDataService;
+use Base3\Memora\Api\IMemoraEntryWriteService;
 use Base3\ResourceFoundation\Dto\QueryResult;
 
 final class MemoraEntryAuthorizationAdministrationServiceTest extends TestCase {
@@ -39,7 +39,8 @@ final class MemoraEntryAuthorizationAdministrationServiceTest extends TestCase {
 			};
 			return new QueryResult([], $rows);
 		});
-		$entries = $this->createMock(IEntityDataService::class);
+		$entries = $this->createMock(IMemoraEntryWriteService::class);
+		$entries->method('withWriteTransaction')->willReturnCallback(static fn(array $ids, callable $operation) => $operation());
 		$entries->method('getEntry')->willReturn(['id' => 22, 'access' => 'edit', 'dellock' => 0]);
 		$entries->expects(self::once())->method('updateEntry')->with(22, [
 			'replaceuseraccess' => [['user_id' => 15, 'mode' => 'owner'], ['user_id' => 16, 'mode' => 'moderator']]
@@ -56,7 +57,8 @@ final class MemoraEntryAuthorizationAdministrationServiceTest extends TestCase {
 			'base3system_sysgroupaccess' => [['group_id' => 3, 'mode' => 'visitor']],
 			default => throw new \LogicException('Unexpected inventory grant query.')
 		}));
-		$entries = $this->createMock(IEntityDataService::class);
+		$entries = $this->createMock(IMemoraEntryWriteService::class);
+		$entries->method('withWriteTransaction')->willReturnCallback(static fn(array $ids, callable $operation) => $operation());
 		$entries->expects(self::never())->method('getEntry');
 		$entries->expects(self::never())->method('updateEntry');
 		$service = new MemoraEntryAuthorizationAdministrationService($query, $entries);
@@ -77,7 +79,8 @@ final class MemoraEntryAuthorizationAdministrationServiceTest extends TestCase {
 			'base3system_sysuser' => [['id' => 15]],
 			default => []
 		}));
-		$entries = $this->createMock(IEntityDataService::class);
+		$entries = $this->createMock(IMemoraEntryWriteService::class);
+		$entries->method('withWriteTransaction')->willReturnCallback(static fn(array $ids, callable $operation) => $operation());
 		$entries->method('getEntry')->willReturn(['id' => 22, 'access' => 'edit']);
 		$entries->expects(self::never())->method('updateEntry');
 		$this->expectException(\RuntimeException::class);

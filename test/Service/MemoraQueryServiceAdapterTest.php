@@ -10,21 +10,21 @@
 namespace Base3\Memora\Test\Service;
 
 use Base3\Memora\Service\MemoraQueryServiceAdapter;
-use Base3\ResourceFoundation\Api\IQueryService;
+use Base3\DataHawk\Api\ITransactionalQueryService;
 use Base3\ResourceFoundation\Dto\QueryResult;
 use PHPUnit\Framework\TestCase;
 
 final class MemoraQueryServiceAdapterTest extends TestCase {
 
 	public function testEmptySuccessfulResultIsPreserved(): void {
-		$inner = $this->createStub(IQueryService::class);
+		$inner = $this->createStub(ITransactionalQueryService::class);
 		$result = new QueryResult([], [], 'SELECT 1 WHERE 0');
 		$inner->method('executeQuery')->willReturn($result);
 		self::assertSame($result, (new MemoraQueryServiceAdapter($inner))->executeQuery(['type' => 'select']));
 	}
 
 	public function testDatabaseErrorIsNotAnEmptyInventory(): void {
-		$inner = $this->createStub(IQueryService::class);
+		$inner = $this->createStub(ITransactionalQueryService::class);
 		$inner->method('executeQuery')->willReturn(new QueryResult([], [], "SELECT 1\n\n❌ DB Error: fixture failure"));
 		$this->expectExceptionMessage('Memora database query failed.');
 		(new MemoraQueryServiceAdapter($inner))->executeQuery(['type' => 'select']);

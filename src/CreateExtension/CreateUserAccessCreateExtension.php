@@ -17,7 +17,7 @@
 
 namespace Base3\Memora\CreateExtension;
 
-use Base3\CoreFoundation\Accesscontrol\Api\IAccesscontrol;
+use Base3\CoreFoundation\Usermanager\Api\IUsermanager;
 use Base3\CoreFoundation\Api\ISortable;
 use Base3\Memora\Api\IMemoraCreateExtension;
 use Base3\Memora\Api\IMemoraQueryService;
@@ -32,7 +32,7 @@ class CreateUserAccessCreateExtension implements IMemoraCreateExtension, ISortab
 
 	public function __construct(
 		private readonly IMemoraQueryService $dataqueryservice,
-		private readonly IAccesscontrol $accesscontrol
+		private readonly IUsermanager $usermanager
 	) {}
 
 	public function isApplicable(array $entry): bool {
@@ -113,65 +113,10 @@ class CreateUserAccessCreateExtension implements IMemoraCreateExtension, ISortab
 	public function afterCreate(array $entry, array &$context): void {}
 
 	private function resolveCurrentUserId(): int {
-		$userIdentifier = $this->accesscontrol->getUserId();
-
-		if (is_int($userIdentifier) && $userIdentifier > 0) {
-			return $userIdentifier;
-		}
-
-		if (!is_string($userIdentifier)) {
-			throw new \RuntimeException("Unable to resolve current user identifier.");
-		}
-
-		$userIdentifier = trim($userIdentifier);
-		if ($userIdentifier === '') {
-			throw new \RuntimeException("Unable to resolve current user identifier.");
-		}
-		if ($userIdentifier === 'internal') {
-			throw new \RuntimeException("Internal user cannot be assigned as entry owner.");
-		}
-
-		$query = [
-			'type' => 'select',
-			'table' => 'base3system_sysuser',
-			'fields' => [
-				[
-					'element' => [
-						'type' => 'fld',
-						'table' => 'base3system_sysuser',
-						'field' => 'id'
-					],
-					'alias' => 'id'
-				]
-			],
-			'where' => [
-				'type' => 'op',
-				'operator' => '=',
-				'params' => [
-					[
-						'type' => 'fld',
-						'table' => 'base3system_sysuser',
-						'field' => 'name'
-					],
-					$userIdentifier
-				]
-			],
-			'limit' => 1
-		];
-
-		$result = $this->dataqueryservice->executeQuery($query);
-		$row = $result->rows[0] ?? null;
-
-		if (!is_array($row)) {
-			throw new \RuntimeException("Current user '" . $userIdentifier . "' was not found in base3system_sysuser.");
-		}
-
-		$userId = $this->normalizeEntryUserId($row['id'] ?? null);
-		if ($userId === null) {
-			throw new \RuntimeException("Current user '" . $userIdentifier . "' does not have a valid numeric user id.");
-		}
-
-		return $userId;
+		$user = $this->usermanager->getUser();
+		$id = $this->normalizeEntryUserId($user?->id ?? null);
+		if ($id === null || $id <= 1) throw new \RuntimeException('A verified native user is required for entry ownership.');
+		return $id;
 	}
 
 	private function normalizeEntryUserId(mixed $userId): ?int {

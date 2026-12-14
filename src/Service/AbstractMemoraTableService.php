@@ -18,6 +18,7 @@
 namespace Base3\Memora\Service;
 
 use Base3\Memora\Api\IMemoraQueryService;
+use Base3\Memora\Query\EntryQueryExpression as Q;
 use Base3\ResourceFoundation\Dto\QueryResult;
 
 abstract class AbstractMemoraTableService {
@@ -158,6 +159,7 @@ abstract class AbstractMemoraTableService {
 	}
 
 	protected function eq(string $table, string $field, mixed $value): array {
+		if (is_string($value)) return Q::textEquals(Q::field($table, $field), $value);
 		return [
 			'type' => 'op',
 			'operator' => '=',
@@ -180,6 +182,7 @@ abstract class AbstractMemoraTableService {
 	}
 
 	protected function in(string $table, string $field, array $values): array {
+		if ($values && count(array_filter($values, 'is_string')) === count($values)) return Q::textIn(Q::field($table, $field), $values);
 		return [
 			'type' => 'op',
 			'operator' => 'IN',

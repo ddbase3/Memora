@@ -37,7 +37,7 @@ final class MemoraResourceAuthorizationServiceTest extends TestCase {
 		$entries->method('getEntries')->willReturnCallback(static fn(array $options): array => array_values(array_filter(
 			$rows, static fn(array $row): bool => in_array($row['id'], $options['entry'], true)
 		)));
-		$service = new MemoraResourceAuthorizationService($entries);
+		$service = new MemoraResourceAuthorizationService($entries,$this->createStub(\Base3\CoreFoundation\Usermanager\Api\IUsermanager::class));
 		$requests = [
 			'a' => $this->request(10, 'view'), 'b' => $this->request(10, 'edit'),
 			'c' => $this->request(11, 'view'), 'd' => $this->request(11, 'edit'),
@@ -59,7 +59,7 @@ final class MemoraResourceAuthorizationServiceTest extends TestCase {
 	public function testUntrustedPrincipalIsNeverEvaluatedAsCurrentUser(): void {
 		$entries = $this->createMock(IEntityDataService::class);
 		$entries->expects(self::never())->method('getEntry');
-		$service = new MemoraResourceAuthorizationService($entries);
+		$service = new MemoraResourceAuthorizationService($entries,$this->createStub(\Base3\CoreFoundation\Usermanager\Api\IUsermanager::class));
 		$request = new AuthorizationRequest('xrm', Permission::for('entry', 'edit'),
 			new ResourceReference('xrm', 'entry', 10), new \Base3\CoreFoundation\Authorization\Dto\SubjectReference('xrm', 'user', 27));
 		self::assertSame(AuthorizationDecision::DENY, $service->decide($request)->outcome);

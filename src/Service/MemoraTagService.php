@@ -28,6 +28,38 @@ class MemoraTagService extends AbstractMemoraTableService implements IEntityTagS
 		return $this->fetchRows('base3system_systagscope', ['tag', 'scope']);
 	}
 
+	public function getSystemTagDefinitions(): array {
+		$definitions = [];
+		$empty = static fn(string $tag): array => ['tag' => $tag, 'description' => null, 'modules' => [], 'scopes' => []];
+		foreach ($this->getTags() as $row) {
+			$tag = (string)$row['tag'];
+			$definitions[$tag] = array_replace($empty($tag), ['description' => (string)($row['description'] ?? '')]);
+		}
+		foreach ($this->getModuleTags() as $row) {
+			$tag = (string)$row['tag'];
+			$definitions[$tag] ??= $empty($tag);
+			$definitions[$tag]['modules'][] = (string)$row['module'];
+		}
+		foreach ($this->getTagScopeAssignments() as $row) {
+			$tag = (string)$row['tag'];
+			$definitions[$tag] ??= $empty($tag);
+			$definitions[$tag]['scopes'][] = (string)$row['scope'];
+		}
+		ksort($definitions, SORT_STRING);
+		return $definitions;
+	}
+
+	public function requireKnownSystemTags(array $tags): void {
+		if ($tags === []) return;
+		$definitions = $this->getSystemTagDefinitions();
+		foreach ($tags as $tag) {
+			if (!is_string($tag) || $tag === '' || trim($tag) !== $tag) throw new \InvalidArgumentException('Invalid structural tag.');
+			if (isset($definitions[$tag])) continue;
+			$rows = $this->entitydataservice->getEntries(['tag' => [$tag], 'archive' => 'all', 'ignoreprofile' => true, 'limitcount' => 1]);
+			if (!$rows || !in_array($tag, $this->getEntryTags((int)$rows[0]['id']), true)) throw new \InvalidArgumentException('Unknown structural tag: ' . $tag);
+		}
+	}
+
 	public function __construct(
 		IMemoraQueryService $dataqueryservice,
 		private readonly IEntityDataService $entitydataservice

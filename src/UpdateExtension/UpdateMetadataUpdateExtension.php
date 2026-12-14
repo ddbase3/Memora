@@ -20,6 +20,7 @@ namespace Base3\Memora\UpdateExtension;
 use Base3\CoreFoundation\Api\ISortable;
 use Base3\Memora\Api\IMemoraUpdateExtension;
 use Base3\Memora\Api\IMemoraQueryService;
+use Base3\Memora\Query\EntryQueryExpression as Q;
 
 class UpdateMetadataUpdateExtension implements IMemoraUpdateExtension, ISortable {
 
@@ -92,14 +93,7 @@ class UpdateMetadataUpdateExtension implements IMemoraUpdateExtension, ISortable
 								$entryId
 							]
 						],
-						[
-							'type' => 'op',
-							'operator' => 'IN',
-							'params' => [
-								[ 'type' => 'fld', 'table' => 'base3system_sysmetadata', 'field' => 'name' ],
-								$unset
-							]
-						]
+						Q::textIn(Q::field('base3system_sysmetadata', 'name'), $unset)
 					]
 				]
 			];
@@ -129,14 +123,7 @@ class UpdateMetadataUpdateExtension implements IMemoraUpdateExtension, ISortable
 									$entryId
 								]
 							],
-							[
-								'type' => 'op',
-								'operator' => '=',
-								'params' => [
-									[ 'type' => 'fld', 'table' => 'base3system_sysmetadata', 'field' => 'name' ],
-									$name
-								]
-							]
+							Q::textEquals(Q::field('base3system_sysmetadata', 'name'), $name)
 						]
 					],
 					'limit' => 1
@@ -177,14 +164,7 @@ class UpdateMetadataUpdateExtension implements IMemoraUpdateExtension, ISortable
 							$entryId
 						]
 					],
-					[
-						'type' => 'op',
-						'operator' => '=',
-						'params' => [
-							[ 'type' => 'fld', 'table' => 'base3system_sysmetadata', 'field' => 'name' ],
-							$name
-						]
-					]
+					Q::textEquals(Q::field('base3system_sysmetadata', 'name'), $name)
 				]
 			],
 			'limit' => 1

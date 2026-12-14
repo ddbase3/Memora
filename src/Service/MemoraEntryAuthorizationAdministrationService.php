@@ -26,7 +26,7 @@ use Base3\CoreFoundation\Authorization\Dto\SubjectReference;
 use Base3\CoreFoundation\Usermanager\Permission;
 use Base3\Memora\Api\IMemoraQueryService;
 use Base3\Memora\Api\IMemoraInventoryGrantReader;
-use Base3\ResourceFoundation\Api\IEntityDataService;
+use Base3\Memora\Api\IMemoraEntryWriteService;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -35,7 +35,7 @@ final class MemoraEntryAuthorizationAdministrationService extends AbstractMemora
 
 	private const MODES = ['visitor', 'moderator', 'owner'];
 
-	public function __construct(IMemoraQueryService $query, private readonly IEntityDataService $entries) {
+	public function __construct(IMemoraQueryService $query, private readonly IMemoraEntryWriteService $entries) {
 		parent::__construct($query);
 	}
 
@@ -94,6 +94,11 @@ final class MemoraEntryAuthorizationAdministrationService extends AbstractMemora
 	}
 
 	public function replaceGrants(ResourceReference $resource, SubjectReference $subject, array $permissions): void {
+		$entryId = $this->assertEditable($resource);
+		$this->entries->withWriteTransaction([$entryId], fn() => $this->replaceGrantsInTransaction($resource, $subject, $permissions));
+	}
+
+	private function replaceGrantsInTransaction(ResourceReference $resource, SubjectReference $subject, array $permissions): void {
 		$entryId = $this->assertEditable($resource);
 		if ($subject->authority !== 'xrm' || !in_array($subject->kind, ['user', 'group'], true) ||
 			!ctype_digit((string)$subject->id) || (int)$subject->id < 1 || count($permissions) > 1) {

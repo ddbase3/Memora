@@ -19,13 +19,15 @@ namespace Base3\Memora\Service;
 
 use Base3\CoreFoundation\Usermanager\Api\IUsermanager;
 use Base3\Memora\Api\IMemoraQueryService;
+use Base3\Memora\Api\IMemoraEntryWriteService;
 use Base3\ResourceFoundation\Api\IEntityUserDataService;
 
 class MemoraUserDataService extends AbstractMemoraTableService implements IEntityUserDataService {
 
 	public function __construct(
 		IMemoraQueryService $dataqueryservice,
-		private readonly IUsermanager $usermanager
+		private readonly IUsermanager $usermanager,
+		private readonly IMemoraEntryWriteService $entries
 	) {
 		parent::__construct($dataqueryservice);
 	}
@@ -65,6 +67,11 @@ class MemoraUserDataService extends AbstractMemoraTableService implements IEntit
 	}
 
 	public function setUserData(int|string $entryId, array $data, ?int $userId = null): void {
+		$id = $this->requireId($entryId, 'entry');
+		$this->entries->withWriteTransaction([$id], fn() => $this->setUserDataInTransaction($id, $data, $userId));
+	}
+
+	private function setUserDataInTransaction(int|string $entryId, array $data, ?int $userId = null): void {
 		$entryId = $this->requireId($entryId, 'entry');
 		$userId = $this->resolveUserId($userId);
 		$queries = [];
@@ -102,6 +109,11 @@ class MemoraUserDataService extends AbstractMemoraTableService implements IEntit
 	}
 
 	public function removeUserData(int|string $entryId, array $names, ?int $userId = null): void {
+		$id = $this->requireId($entryId, 'entry');
+		$this->entries->withWriteTransaction([$id], fn() => $this->removeUserDataInTransaction($id, $names, $userId));
+	}
+
+	private function removeUserDataInTransaction(int|string $entryId, array $names, ?int $userId = null): void {
 		$entryId = $this->requireId($entryId, 'entry');
 		$userId = $this->resolveUserId($userId);
 		$names = $this->normalizeStrings($names);

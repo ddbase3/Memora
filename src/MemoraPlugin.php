@@ -36,6 +36,7 @@ use Base3\Memora\Api\IMemoraQuerySchemaProvider;
 use Base3\Memora\Api\IMemoraQueryService;
 use Base3\Memora\Api\IMemoraInventoryReader;
 use Base3\Memora\Api\IMemoraEntryReadService;
+use Base3\Memora\Api\IMemoraEntryWriteService;
 use Base3\Memora\Api\IMemoraTypeCatalog;
 use Base3\Memora\Api\IMemoraSystemTagCatalog;
 use Base3\Memora\Api\IMemoraInventoryGrantReader;
@@ -158,12 +159,14 @@ class MemoraPlugin implements IPlugin, ICheck {
 
 			->set(IMemoraInventoryReader::class, IEntityDataService::class, IContainer::ALIAS | IContainer::NOOVERWRITE)
 			->set(IMemoraEntryReadService::class, IEntityDataService::class, IContainer::ALIAS | IContainer::NOOVERWRITE)
+			->set(IMemoraEntryWriteService::class, IEntityDataService::class, IContainer::ALIAS | IContainer::NOOVERWRITE)
 
 			->set(
 				IEntityFileService::class,
 				fn($c) => new MemoraEntityFileService(
-					$c->get(IEntityDataService::class),
-					$c->get(IFileStorage::class)
+					$c->get(IMemoraEntryWriteService::class),
+					$c->get(IFileStorage::class),
+					$c->get(IMemoraQueryService::class)
 				),
 				IContainer::SHARED | IContainer::NOOVERWRITE
 			)
@@ -180,7 +183,7 @@ class MemoraPlugin implements IPlugin, ICheck {
 
 			->set(
 				MemoraResourceAuthorizationService::class,
-				fn($c) => new MemoraResourceAuthorizationService($c->get(IEntityDataService::class)),
+				fn($c) => new MemoraResourceAuthorizationService($c->get(IEntityDataService::class), $c->get(IUsermanager::class)),
 				IContainer::SHARED
 			)
 
@@ -188,7 +191,7 @@ class MemoraPlugin implements IPlugin, ICheck {
 				MemoraEntryAuthorizationAdministrationService::class,
 				fn($c) => new MemoraEntryAuthorizationAdministrationService(
 					$c->get(IMemoraQueryService::class),
-					$c->get(IEntityDataService::class)
+					$c->get(IMemoraEntryWriteService::class)
 				),
 				IContainer::SHARED
 			)
@@ -237,7 +240,9 @@ class MemoraPlugin implements IPlugin, ICheck {
 				IEntityActivityService::class,
 				fn($c) => new MemoraActivityService(
 					$c->get(IMemoraQueryService::class),
-					$c->get(IUsermanager::class)
+					$c->get(IUsermanager::class),
+					$c->get(IMemoraEntryWriteService::class),
+					$c->get(IAuthorizationService::class)
 				),
 				IContainer::SHARED | IContainer::NOOVERWRITE
 			)
@@ -246,7 +251,8 @@ class MemoraPlugin implements IPlugin, ICheck {
 				IEntityUserDataService::class,
 				fn($c) => new MemoraUserDataService(
 					$c->get(IMemoraQueryService::class),
-					$c->get(IUsermanager::class)
+					$c->get(IUsermanager::class),
+					$c->get(IMemoraEntryWriteService::class)
 				),
 				IContainer::SHARED | IContainer::NOOVERWRITE
 			)

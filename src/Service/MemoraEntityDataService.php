@@ -25,6 +25,7 @@ use Base3\Memora\Api\IMemoraQueryExtension;
 use Base3\Memora\Api\IMemoraQueryService;
 use Base3\Memora\Api\IMemoraInventoryReader;
 use Base3\Memora\Api\IMemoraEntryReadService;
+use Base3\Memora\Api\IMemoraEntryWriteService;
 use Base3\Memora\Query\EntryReadFields;
 use Base3\Memora\Query\EntryReadQuery;
 use Base3\Memora\Query\EntryQueryExpression as Q;
@@ -37,7 +38,7 @@ use Base3\ResourceFoundation\Api\IEntityProfileService;
 use Base3\ResourceFoundation\Exception\AccessDeniedException;
 use Base3\ResourceFoundation\Exception\QueryValidationException;
 
-class MemoraEntityDataService implements IEntityDataService, IMemoraInventoryReader, IMemoraEntryReadService {
+class MemoraEntityDataService implements IMemoraEntryWriteService, IMemoraInventoryReader, IMemoraEntryReadService {
 
 	public function __construct(
 		private readonly IMemoraQueryService $dataqueryservice,
@@ -309,6 +310,7 @@ class MemoraEntityDataService implements IEntityDataService, IMemoraInventoryRea
 
 	public function getReadFields(string $type): array {
 		$definition = (new EntryReadFields($this->dataqueryservice, $this->structure))->definition($type);
+		if ($definition['primary'] !== 'id' || !$this->dataqueryservice->getTable($definition['table'])) throw new \InvalidArgumentException('Type has no supported native write schema.');
 		$out = [];
 		foreach ($definition['fields'] as $name => $meta) {
 			$kind = strtolower($meta->type);
@@ -374,7 +376,50 @@ class MemoraEntityDataService implements IEntityDataService, IMemoraInventoryRea
 		return $entries[0] ?? null;
 	}
 
+	public function withWriteTransaction(array $entryIds, callable $operation): mixed {
+		foreach ($entryIds as $id) if (!is_int($id) || $id <= 0) throw new \InvalidArgumentException('Invalid write entry identity.');
+		$ids = array_values(array_unique($entryIds));
+		sort($ids, SORT_NUMERIC);
+		return $this->dataqueryservice->runInTransaction(function() use ($ids, $operation): mixed {
+			if ($ids) {
+				$table = 'base3system_sysentry';
+				$field = Q::field($table, 'id');
+				$rows = $this->dataqueryservice->executeQuery([
+					'type' => 'select', 'table' => $table, 'fields' => [['element' => $field, 'alias' => 'id']],
+					'where' => Q::op('IN', $field, ...$ids), 'order_by' => [['element' => $field, 'direction' => 'ASC']], 'for_update' => true
+				])->rows;
+				if (array_map('intval', array_column($rows, 'id')) !== $ids) throw new \RuntimeException('One or more write entries no longer exist.');
+			}
+			return $operation();
+		});
+	}
+
+	public function getWriteFields(string $type): array {
+		$definition = (new EntryReadFields($this->dataqueryservice, $this->structure))->definition($type);
+		if ($definition['primary'] !== 'id' || !$this->dataqueryservice->getTable($definition['table'])) throw new \InvalidArgumentException('Type has no supported native write schema.');
+		$out = [];
+		foreach ($definition['fields'] as $name => $meta) {
+			if ($meta->primaryKey || in_array($name, ['id', 'uuid', 'etag', 'created', 'changed'], true)) continue;
+			if ($type === 'file' && in_array($name, ['filename', 'mime', 'size'], true)) continue;
+			$out[] = ['field' => $name, 'type' => strtolower($meta->type), 'description' => $meta->description ?? '', 'nullable' => $meta->nullable, 'required' => !$meta->nullable];
+		}
+		return $out;
+	}
+
 	public function createEntry(array $data): int|string {
+		return $this->withWriteTransaction($this->writePeerIds($data['entry'] ?? $data, ['allocs']), fn() => $this->createEntryInTransaction($data));
+	}
+
+	/** @return int[] Existing peer IDs addressed by the native payload. */
+	private function writePeerIds(array $payload, array $keys): array {
+		$ids = [];
+		foreach ($keys as $key) foreach (is_array($payload[$key] ?? null) ? $payload[$key] : [] as $id) {
+			if ((is_int($id) || is_string($id)) && ctype_digit((string)$id) && (int)$id > 0) $ids[] = (int)$id;
+		}
+		return array_values(array_unique($ids));
+	}
+
+	private function createEntryInTransaction(array $data): int|string {
 		$entry = $data['entry'] ?? $data;
 
 		if (!is_array($entry) || empty($entry)) {
@@ -408,52 +453,32 @@ class MemoraEntityDataService implements IEntityDataService, IMemoraInventoryRea
 			$ext->create($entry, $context);
 		}
 
-		if (empty($context['entry_id'])) {
-			throw new \RuntimeException("Create pipeline finished without setting context['entry_id'].");
-		}
-
-		$txQueries = $context['transaction_queries'] ?? [];
-		if (is_array($txQueries) && count($txQueries)) {
+		if (empty($context['entry_id'])) throw new \RuntimeException("Create pipeline finished without an entry id.");
+		if ($context['transaction_queries']) $this->dataqueryservice->executeQuery(['type' => 'transaction', 'queries' => $context['transaction_queries']]);
+		$this->dataqueryservice->afterCommit(function() use ($extensions, $entry, $context): void {
 			try {
-				$this->dataqueryservice->executeQuery([
-					'type' => 'transaction',
-					'queries' => $txQueries
-				]);
+				foreach ($extensions as $ext) if ($ext->isApplicable($entry)) $ext->afterCreate($entry, $context);
 			} catch (\Throwable $e) {
-				try {
-					$this->dataqueryservice->executeQuery([
-						'type' => 'delete',
-						'table' => 'base3system_sysentry',
-						'where' => [
-							'type' => 'op',
-							'operator' => '=',
-							'params' => [
-								[ 'type' => 'fld', 'table' => 'base3system_sysentry', 'field' => 'id' ],
-								$context['entry_id']
-							]
-						],
-						'limit' => 1
-					]);
-				} catch (\Throwable $cleanupError) {
-				}
-
-				throw $e;
+				error_log('Memora post-create observer failed: ' . $e::class);
+			} finally {
+				$this->publishChange('created', (int)$context['entry_id'], is_array($entry['allocs'] ?? null) ? $entry['allocs'] : []);
 			}
-		}
-
-		try {
-			foreach ($extensions as $ext) {
-				if ($ext->isApplicable($entry)) {
-					$ext->afterCreate($entry, $context);
-				}
-			}
-		} finally {
-			$this->publishChange('created', (int)$context['entry_id'], is_array($entry['allocs'] ?? null) ? $entry['allocs'] : []);
-		}
+		});
 		return $context['entry_id'];
 	}
 
 	public function updateEntry(int|string $id, array $patch): int|string {
+		if (!ctype_digit((string)$id) || (int)$id <= 0) throw new \InvalidArgumentException('Invalid entry id.');
+		$nativePatch = $patch['patch'] ?? $patch;
+		return $this->withWriteTransaction(array_merge([(int)$id], $this->writePeerIds($nativePatch, ['addallocs', 'removeallocs', 'replaceallocs'])), function() use ($id, $patch, $nativePatch): int|string {
+			if (array_key_exists('replaceallocs', $nativePatch)) {
+				return $this->withWriteTransaction($this->readRelationPeerIds((int)$id), fn() => $this->updateEntryInTransaction($id, $patch));
+			}
+			return $this->updateEntryInTransaction($id, $patch);
+		});
+	}
+
+	private function updateEntryInTransaction(int|string $id, array $patch): int|string {
 		$patch = $patch['patch'] ?? $patch;
 
 		if (!is_array($patch) || empty($patch)) {
@@ -509,67 +534,43 @@ class MemoraEntityDataService implements IEntityDataService, IMemoraInventoryRea
 			'queries' => $txQueries
 		]);
 
-		try {
-			foreach ($extensions as $ext) {
-				if ($ext->isApplicable($patch)) {
-					$ext->afterUpdate($patch, $context);
-				}
+		$this->dataqueryservice->afterCommit(function() use ($extensions, $patch, $context, $id, $affectedPeers): void {
+			try {
+				foreach ($extensions as $ext) if ($ext->isApplicable($patch)) $ext->afterUpdate($patch, $context);
+			} catch (\Throwable $e) {
+				error_log('Memora post-update observer failed: ' . $e::class);
+			} finally {
+				$this->publishChange('updated', (int)$id, $affectedPeers);
 			}
-		} finally {
-			$this->publishChange('updated', (int)$id, $affectedPeers);
-		}
+		});
 		return $id;
 	}
 
 	public function deleteEntry(int|string $id): bool {
-		$entry = $this->getEntry($id, [
-			'loadaccess' => true
-		]);
-
-		if (!$entry) return false;
-		if (($entry['access'] ?? 'none') !== 'edit') return false;
-		if (!empty($entry['dellock'])) return false;
-
-		$query = [
-			'type' => 'delete',
-			'table' => 'base3system_sysentry',
-			'where' => [
-				'type' => 'op',
-				'operator' => '=',
-				'params' => [
-					[ 'type' => 'fld', 'table' => 'base3system_sysentry', 'field' => 'id' ],
-					$id
-				]
-			],
-			'limit' => 1
-		];
-
+		if (!ctype_digit((string)$id) || (int)$id <= 0) return false;
 		try {
-			$affectedPeers = $this->readRelationPeerIds((int)$id);
-			$result = $this->dataqueryservice->executeQuery($query);
-		} catch (AccessDeniedException|QueryValidationException|\Throwable $e) {
+			return $this->withWriteTransaction([(int)$id], function() use ($id): bool {
+				$entry = $this->getEntry($id, ['loadaccess' => true]);
+				if (!$entry || ($entry['access'] ?? 'none') !== 'edit' || !empty($entry['dellock'])) return false;
+				$affectedPeers = $this->readRelationPeerIds((int)$id);
+				return $this->withWriteTransaction($affectedPeers, function() use ($id, $affectedPeers): bool {
+					$result = $this->dataqueryservice->executeQuery([
+						'type' => 'delete', 'table' => Q::ENTRY, 'where' => Q::op('=', Q::field(Q::ENTRY, 'id'), (int)$id), 'limit' => 1
+					]);
+					if (($result->affectedRows ?? 0) !== 1) return false;
+					$this->dataqueryservice->afterCommit(fn() => $this->publishChange('deleted', (int)$id, $affectedPeers));
+					return true;
+				});
+			});
+		} catch (\Throwable $e) {
 			return false;
 		}
-
-		$sql = $result->debugSql ?? '';
-		if ($sql !== '' && str_contains($sql, '❌ DB Error:')) {
-			return false;
-		}
-
-		if (($result->affectedRows ?? 0) > 0) $this->publishChange('deleted', (int)$id, $affectedPeers);
-		return true;
 	}
 
 	/** Reads all peers through the relation owner's native query, before removal. */
 	private function readRelationPeerIds(int $id): array {
-		try {
-			$rows = $this->dataqueryservice->executeQuery(MemoraRelationService::buildRelationsQuery($id))->rows;
-			return array_map('intval', array_column($rows, 'peer_id'));
-		} catch (\Throwable $e) {
-			// A notification read cannot add a new authorization requirement to native writes.
-			error_log('Memora relation change notification incomplete: ' . $e::class);
-			return [];
-		}
+		$rows = $this->dataqueryservice->executeQuery(MemoraRelationService::buildRelationsQuery($id))->rows;
+		return array_map('intval', array_column($rows, 'peer_id'));
 	}
 
 	/** Uses the normalized pairs from UpdateAllocsUpdateExtension. */

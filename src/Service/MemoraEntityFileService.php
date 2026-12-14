@@ -17,7 +17,8 @@
 
 namespace Base3\Memora\Service;
 
-use Base3\ResourceFoundation\Api\IEntityDataService;
+use Base3\Memora\Api\IMemoraEntryWriteService;
+use Base3\Memora\Api\IMemoraQueryService;
 use Base3\ResourceFoundation\Api\IEntityFileService;
 use Base3\ResourceFoundation\Api\IFileStorage;
 use Base3\ResourceFoundation\Exception\AccessDeniedException;
@@ -25,90 +26,43 @@ use Base3\ResourceFoundation\Exception\AccessDeniedException;
 class MemoraEntityFileService implements IEntityFileService {
 
 	public function __construct(
-		private readonly IEntityDataService $entitydataservice,
-		private readonly IFileStorage $filestorage
+		private readonly IMemoraEntryWriteService $entitydataservice,
+		private readonly IFileStorage $filestorage,
+		private readonly IMemoraQueryService $dataqueryservice
 	) {}
 
 	public function createFile(array $file, array $options = []): array {
 		$file = $this->normalizeCreateFile($file);
-
-		$entryId = $this->entitydataservice->createEntry(
-			$this->buildCreateEntryPayload($file, $options)
-		);
-
-		$entry = $this->getFile($entryId, [
-			'loadaccess' => true,
-			'loadtags' => true,
-			'loadallocs' => true,
-			'loadmetadata' => true
-		]);
-
-		if ($entry === null) {
-			throw new \RuntimeException('Created file entry could not be reloaded: ' . $entryId);
-		}
-
-		$tmpname = $this->resolveTmpname($entry);
-		$binary = $this->decodeBase64Content($file['content_base64']);
-
-		if (!$this->filestorage->write($tmpname, $binary)) {
-			$this->cleanupFailedCreate($entryId);
-			throw new \RuntimeException('Unable to write file content to storage: ' . $tmpname);
-		}
-
-		try {
+		return $this->entitydataservice->withWriteTransaction([], function() use ($file, $options): array {
+			$entryId = $this->entitydataservice->createEntry($this->buildCreateEntryPayload($file, $options));
+			$entry = $this->getFile($entryId, ['loadaccess' => true]);
+			if ($entry === null) throw new \RuntimeException('Created file entry could not be reloaded.');
+			$tmpname = $this->resolveTmpname($entry);
+			if ($this->filestorage->exists($tmpname)) throw new \RuntimeException('New file storage target already exists.');
+			$this->dataqueryservice->afterRollback(fn() => $this->restorePreviousPhysicalState($tmpname, false, null));
+			if (!$this->filestorage->write($tmpname, $this->decodeBase64Content($file['content_base64']))) throw new \RuntimeException('Unable to write file content.');
 			$this->entitydataservice->updateEntry($entryId, $this->buildFilePatch($file, $tmpname));
-		} catch (\Throwable $e) {
-			$this->deletePhysicalFileIfExists($tmpname);
-			$this->cleanupFailedCreate($entryId);
-			throw $e;
-		}
-
-		$result = $this->getFile($entryId, [
-			'loadaccess' => true,
-			'loadtags' => true,
-			'loadallocs' => true,
-			'loadmetadata' => true
-		]);
-
-		if ($result === null) {
-			throw new \RuntimeException('Created file entry disappeared after update: ' . $entryId);
-		}
-
-		return $result;
+			return $this->reloadWrittenFile($entryId);
+		});
 	}
 
 	public function replaceFile(int|string $id, array $file, array $options = []): array {
-		$current = $this->requireEditableFileEntry($id);
-
-		$file = $this->normalizeReplaceFile($file, $current);
-		$tmpname = $this->resolveTmpname($current);
-		$binary = $this->decodeBase64Content($file['content_base64']);
-
-		$hadPreviousFile = $tmpname !== '' && $this->filestorage->exists($tmpname);
-		$previousContent = $hadPreviousFile ? $this->filestorage->read($tmpname) : null;
-
-		if (!$this->filestorage->write($tmpname, $binary)) {
-			throw new \RuntimeException('Unable to replace file content in storage: ' . $tmpname);
-		}
-
-		try {
+		return $this->entitydataservice->withWriteTransaction([(int)$id], function() use ($id, $file): array {
+			$current = $this->requireEditableFileEntry($id);
+			$file = $this->normalizeReplaceFile($file, $current);
+			$tmpname = $this->resolveTmpname($current);
+			$exists = $this->filestorage->exists($tmpname);
+			$previous = $exists ? $this->filestorage->read($tmpname) : null;
+			$this->dataqueryservice->afterRollback(fn() => $this->restorePreviousPhysicalState($tmpname, $exists, $previous));
+			if (!$this->filestorage->write($tmpname, $this->decodeBase64Content($file['content_base64']))) throw new \RuntimeException('Unable to replace file content.');
 			$this->entitydataservice->updateEntry($id, $this->buildFilePatch($file, $tmpname));
-		} catch (\Throwable $e) {
-			$this->restorePreviousPhysicalState($tmpname, $hadPreviousFile, $previousContent);
-			throw $e;
-		}
+			return $this->reloadWrittenFile($id);
+		});
+	}
 
-		$result = $this->getFile($id, [
-			'loadaccess' => true,
-			'loadtags' => true,
-			'loadallocs' => true,
-			'loadmetadata' => true
-		]);
-
-		if ($result === null) {
-			throw new \RuntimeException('Updated file entry could not be reloaded: ' . $id);
-		}
-
+	private function reloadWrittenFile(int|string $id): array {
+		$result = $this->getFile($id, ['loadaccess' => true, 'loadtags' => true, 'loadallocs' => true, 'loadmetadata' => true]);
+		if ($result === null) throw new \RuntimeException('Written file entry could not be reloaded.');
 		return $result;
 	}
 
@@ -156,24 +110,21 @@ class MemoraEntityFileService implements IEntityFileService {
 
 	public function deleteFile(int|string $id, array $options = []): bool {
 		try {
-			$entry = $this->requireEditableFileEntry($id);
+			return $this->entitydataservice->withWriteTransaction([(int)$id], function() use ($id, $options): bool {
+				$entry = $this->requireEditableFileEntry($id);
+				$tmpname = trim((string)($entry['data']['tmpname'] ?? ''));
+				$deletePhysical = $options['deletephysical'] ?? true;
+				if (!$this->entitydataservice->deleteEntry($id)) throw new \RuntimeException('File entry deletion failed.');
+				if ($deletePhysical && $tmpname !== '' && $this->filestorage->exists($tmpname)) {
+					$previous = $this->filestorage->read($tmpname);
+					$this->dataqueryservice->afterRollback(fn() => $this->restorePreviousPhysicalState($tmpname, true, $previous));
+					if (!$this->filestorage->delete($tmpname)) throw new \RuntimeException('Physical file deletion failed.');
+				}
+				return true;
+			});
 		} catch (\Throwable $e) {
 			return false;
 		}
-
-		$deletePhysical = array_key_exists('deletephysical', $options)
-			? (bool)$options['deletephysical']
-			: true;
-
-		$tmpname = trim((string)($entry['data']['tmpname'] ?? ''));
-
-		if ($deletePhysical && $tmpname !== '' && $this->filestorage->exists($tmpname)) {
-			if (!$this->filestorage->delete($tmpname)) {
-				return false;
-			}
-		}
-
-		return $this->entitydataservice->deleteEntry($id);
 	}
 
 	private function requireEditableFileEntry(int|string $id): array {
@@ -187,7 +138,7 @@ class MemoraEntityFileService implements IEntityFileService {
 		if ($entry === null) {
 			throw new \RuntimeException('File entry not found: ' . $id);
 		}
-		if (($entry['access'] ?? 'none') !== 'edit') {
+		if (($entry['access'] ?? 'none') !== 'edit' || !empty($entry['dellock'])) {
 			throw new AccessDeniedException('File update denied for entry ' . $id . '.');
 		}
 
@@ -248,7 +199,7 @@ class MemoraEntityFileService implements IEntityFileService {
 			)));
 		}
 
-		foreach (['metadata', 'useraccess', 'groupaccess'] as $key) {
+		foreach (['metadata', 'useraccess', 'groupaccess', 'module', 'existing_tags_only'] as $key) {
 			if (isset($options[$key])) {
 				$payload[$key] = $options[$key];
 			}
@@ -401,34 +352,11 @@ class MemoraEntityFileService implements IEntityFileService {
 			substr($hex, 20);
 	}
 
-	private function cleanupFailedCreate(int|string $entryId): void {
-		try {
-			$this->entitydataservice->deleteEntry($entryId);
-		} catch (\Throwable $e) {
-		}
-	}
-
-	private function deletePhysicalFileIfExists(string $tmpname): void {
-		if ($tmpname === '') {
-			return;
-		}
-		if (!$this->filestorage->exists($tmpname)) {
-			return;
-		}
-		$this->filestorage->delete($tmpname);
-	}
-
 	private function restorePreviousPhysicalState(string $tmpname, bool $hadPreviousFile, ?string $previousContent): void {
-		try {
-			if ($hadPreviousFile && $previousContent !== null) {
-				$this->filestorage->write($tmpname, $previousContent);
-				return;
-			}
-
-			if ($tmpname !== '' && $this->filestorage->exists($tmpname)) {
-				$this->filestorage->delete($tmpname);
-			}
-		} catch (\Throwable $e) {
+		if ($hadPreviousFile && $previousContent !== null) {
+			if (!$this->filestorage->write($tmpname, $previousContent)) throw new \RuntimeException('Previous file restoration failed.');
+			return;
 		}
+		if ($tmpname !== '' && $this->filestorage->exists($tmpname) && !$this->filestorage->delete($tmpname)) throw new \RuntimeException('New file rollback failed.');
 	}
 }

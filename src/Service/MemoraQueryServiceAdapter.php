@@ -18,14 +18,14 @@
 namespace Base3\Memora\Service;
 
 use Base3\Memora\Api\IMemoraQueryService;
-use Base3\ResourceFoundation\Api\IQueryService;
+use Base3\DataHawk\Api\ITransactionalQueryService;
 use Base3\ResourceFoundation\Dto\QueryResult;
 use Base3\ResourceFoundation\Dto\TableMetadata;
 
 class MemoraQueryServiceAdapter implements IMemoraQueryService {
 
 	public function __construct(
-		private readonly IQueryService $inner
+		private readonly ITransactionalQueryService $inner
 	) {}
 
 	/**
@@ -48,6 +48,10 @@ class MemoraQueryServiceAdapter implements IMemoraQueryService {
 		}
 		return $result;
 	}
+
+	public function runInTransaction(callable $operation): mixed { return $this->inner->runInTransaction($operation); }
+	public function afterCommit(callable $operation): void { $this->inner->afterCommit($operation); }
+	public function afterRollback(callable $operation): void { $this->inner->afterRollback($operation); }
 
 	/**
 	 * @return string[]

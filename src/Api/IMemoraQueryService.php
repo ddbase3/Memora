@@ -17,11 +17,11 @@
 
 namespace Base3\Memora\Api;
 
-use Base3\ResourceFoundation\Api\IQueryService;
+use Base3\DataHawk\Api\ITransactionalQueryService;
 
 use Base3\ResourceFoundation\Dto\QueryResult;
 
-interface IMemoraQueryService extends IQueryService {
+interface IMemoraQueryService extends ITransactionalQueryService {
 
 	/**
 	 * Executes the existing Memora query. An empty result is a successful empty query.

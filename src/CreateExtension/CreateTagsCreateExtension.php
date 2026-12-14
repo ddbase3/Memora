@@ -20,11 +20,14 @@ namespace Base3\Memora\CreateExtension;
 use Base3\CoreFoundation\Api\ISortable;
 use Base3\Memora\Api\IMemoraCreateExtension;
 use Base3\Memora\Api\IMemoraQueryService;
+use Base3\Memora\Api\IMemoraSystemTagCatalog;
+use Base3\Memora\Query\EntryQueryExpression as Q;
 
 class CreateTagsCreateExtension implements IMemoraCreateExtension, ISortable {
 
 	public function __construct(
-		private readonly IMemoraQueryService $dataqueryservice
+		private readonly IMemoraQueryService $dataqueryservice,
+		private readonly IMemoraSystemTagCatalog $tagCatalog
 	) {}
 
 	public function isApplicable(array $entry): bool {
@@ -43,6 +46,7 @@ class CreateTagsCreateExtension implements IMemoraCreateExtension, ISortable {
 		}
 
 		$entry['tags'] = array_keys($tags);
+		if (!empty($entry['existing_tags_only'])) $this->tagCatalog->requireKnownSystemTags($entry['tags']);
 	}
 
 	public function create(array $entry, array &$context): void {
@@ -53,8 +57,7 @@ class CreateTagsCreateExtension implements IMemoraCreateExtension, ISortable {
 		$tags = $entry['tags'] ?? [];
 		if (!is_array($tags) || empty($tags)) return;
 
-		$existingTags = $this->loadExistingTagDescriptions($tags);
-		$missingTags = array_values(array_diff($tags, $existingTags));
+		$missingTags = !empty($entry['existing_tags_only']) ? [] : array_values(array_diff($tags, $this->loadExistingTagDescriptions($tags)));
 
 		if (!empty($missingTags)) {
 			$now = date('Y-m-d H:i:s');
@@ -123,18 +126,7 @@ class CreateTagsCreateExtension implements IMemoraCreateExtension, ISortable {
 					'alias' => 'tag'
 				]
 			],
-			'where' => [
-				'type' => 'op',
-				'operator' => count($tags) === 1 ? '=' : 'IN',
-				'params' => [
-					[
-						'type' => 'fld',
-						'table' => 'base3system_systagdesc',
-						'field' => 'tag'
-					],
-					count($tags) === 1 ? $tags[0] : $tags
-				]
-			]
+			'where' => Q::textIn(Q::field('base3system_systagdesc', 'tag'), $tags)
 		]);
 
 		$existing = [];

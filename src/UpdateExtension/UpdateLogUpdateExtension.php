@@ -17,16 +17,14 @@
 
 namespace Base3\Memora\UpdateExtension;
 
-use Base3\CoreFoundation\Accesscontrol\Api\IAccesscontrol;
+use Base3\CoreFoundation\Usermanager\Api\IUsermanager;
 use Base3\CoreFoundation\Api\ISortable;
-use Base3\Memora\Api\IMemoraQueryService;
 use Base3\Memora\Api\IMemoraUpdateExtension;
 
 class UpdateLogUpdateExtension implements IMemoraUpdateExtension, ISortable {
 
 	public function __construct(
-		private readonly IAccesscontrol $accesscontrol,
-		private readonly IMemoraQueryService $dataqueryservice
+		private readonly IUsermanager $usermanager
 	) {}
 
 	public function isApplicable(array $patch): bool {
@@ -167,67 +165,8 @@ class UpdateLogUpdateExtension implements IMemoraUpdateExtension, ISortable {
 	}
 
 	private function resolveCurrentUserId(): int {
-		$identity = $this->accesscontrol->getUserId();
-
-		if (is_int($identity)) {
-			return $identity > 0 ? $identity : 0;
-		}
-
-		if (is_string($identity)) {
-			$identity = trim($identity);
-			if ($identity === '') {
-				return 0;
-			}
-
-			if (ctype_digit($identity)) {
-				return (int)$identity;
-			}
-
-			return $this->resolveUserIdByUsername($identity);
-		}
-
-		if (is_float($identity)) {
-			return (int)$identity;
-		}
-
-		return 0;
-	}
-
-	private function resolveUserIdByUsername(string $username): int {
-		$result = $this->dataqueryservice->executeQuery([
-			'type' => 'select',
-			'table' => 'base3system_sysuser',
-			'fields' => [
-				[
-					'element' => [
-						'type' => 'fld',
-						'table' => 'base3system_sysuser',
-						'field' => 'id'
-					],
-					'alias' => 'id'
-				]
-			],
-			'where' => [
-				'type' => 'op',
-				'operator' => '=',
-				'params' => [
-					[
-						'type' => 'fld',
-						'table' => 'base3system_sysuser',
-						'field' => 'name'
-					],
-					$username
-				]
-			],
-			'limit' => 1
-		]);
-
-		$row = $result->rows[0] ?? null;
-		if (!is_array($row) || !isset($row['id'])) {
-			return 0;
-		}
-
-		return (int)$row['id'];
+		$user = $this->usermanager->getUser();
+		return $user && ctype_digit((string)$user->id) && (int)$user->id > 0 ? (int)$user->id : 0;
 	}
 
 	private function toBool(mixed $value): bool {

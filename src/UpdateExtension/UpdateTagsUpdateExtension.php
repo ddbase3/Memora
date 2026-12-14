@@ -19,12 +19,15 @@ namespace Base3\Memora\UpdateExtension;
 
 use Base3\CoreFoundation\Api\ISortable;
 use Base3\Memora\Api\IMemoraQueryService;
+use Base3\Memora\Api\IMemoraSystemTagCatalog;
+use Base3\Memora\Query\EntryQueryExpression as Q;
 use Base3\Memora\Api\IMemoraUpdateExtension;
 
 class UpdateTagsUpdateExtension implements IMemoraUpdateExtension, ISortable {
 
 	public function __construct(
-		private readonly IMemoraQueryService $dataqueryservice
+		private readonly IMemoraQueryService $dataqueryservice,
+		private readonly IMemoraSystemTagCatalog $tagCatalog
 	) {}
 
 	public function isApplicable(array $patch): bool {
@@ -50,6 +53,7 @@ class UpdateTagsUpdateExtension implements IMemoraUpdateExtension, ISortable {
 		if (array_key_exists('removetags', $patch)) {
 			$patch['removetags'] = $this->normalizeTags($patch['removetags'], 'removetags');
 		}
+		if (!empty($patch['existing_tags_only'])) $this->tagCatalog->requireKnownSystemTags(array_merge($patch['replacetags'] ?? [], $patch['addtags'] ?? []));
 	}
 
 	public function update(array $patch, array &$context): void {
@@ -74,7 +78,7 @@ class UpdateTagsUpdateExtension implements IMemoraUpdateExtension, ISortable {
 				]
 			];
 
-			$this->appendMissingTagdescQueries($replace, $context);
+			if (empty($patch['existing_tags_only'])) $this->appendMissingTagdescQueries($replace, $context);
 
 			if (!empty($replace)) {
 				$values = [];
@@ -113,14 +117,7 @@ class UpdateTagsUpdateExtension implements IMemoraUpdateExtension, ISortable {
 								$entryId
 							]
 						],
-						[
-							'type' => 'op',
-							'operator' => 'IN',
-							'params' => [
-								[ 'type' => 'fld', 'table' => 'base3system_systag', 'field' => 'tag' ],
-								$remove
-							]
-						]
+						Q::textIn(Q::field('base3system_systag', 'tag'), $remove)
 					]
 				]
 			];
@@ -128,7 +125,7 @@ class UpdateTagsUpdateExtension implements IMemoraUpdateExtension, ISortable {
 
 		$add = $patch['addtags'] ?? [];
 		if (!empty($add)) {
-			$this->appendMissingTagdescQueries($add, $context);
+			if (empty($patch['existing_tags_only'])) $this->appendMissingTagdescQueries($add, $context);
 
 			$values = [];
 			foreach ($add as $tag) {
@@ -201,18 +198,7 @@ class UpdateTagsUpdateExtension implements IMemoraUpdateExtension, ISortable {
 					'alias' => 'tag'
 				]
 			],
-			'where' => [
-				'type' => 'op',
-				'operator' => count($tags) === 1 ? '=' : 'IN',
-				'params' => [
-					[
-						'type' => 'fld',
-						'table' => 'base3system_systagdesc',
-						'field' => 'tag'
-					],
-					count($tags) === 1 ? $tags[0] : $tags
-				]
-			]
+			'where' => Q::textIn(Q::field('base3system_systagdesc', 'tag'), $tags)
 		]);
 
 		$existing = [];

@@ -20,6 +20,7 @@ namespace Base3\Memora\CreateExtension;
 use Base3\CoreFoundation\Api\ISortable;
 use Base3\Memora\Api\IMemoraCreateExtension;
 use Base3\Memora\Api\IMemoraQueryService;
+use Base3\Memora\Query\EntryQueryExpression as Q;
 
 class CreateTypeResolverCreateExtension implements IMemoraCreateExtension, ISortable {
 
@@ -44,14 +45,7 @@ class CreateTypeResolverCreateExtension implements IMemoraCreateExtension, ISort
 				[ 'element' => [ 'type' => 'fld', 'table' => 'base3system_systype', 'field' => 'dbtable' ], 'alias' => 'dbtable' ],
 				[ 'element' => [ 'type' => 'fld', 'table' => 'base3system_systype', 'field' => 'primary' ], 'alias' => 'primary' ],
 			],
-			'where' => [
-				'type' => 'op',
-				'operator' => '=',
-				'params' => [
-					[ 'type' => 'fld', 'table' => 'base3system_systype', 'field' => 'alias' ],
-					$typeAlias
-				]
-			],
+			'where' => Q::textEquals(Q::field('base3system_systype', 'alias'), $typeAlias),
 			'limit' => 1
 		];
 
