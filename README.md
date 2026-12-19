@@ -2199,3 +2199,15 @@ The lock strategy is deliberately catalogue-wide; large scans may delay entry wr
 A candidate must be an unregistered native `base3system_entry<alias>` schema with category `data`, domain `xrm`, required integer `id` and the registered ID join to `sysentry.id`. Preparation checks the actual table and all registered columns with the existing query executor and requires an empty payload table. The registered schema and installed native DDL must have been prepared and verified through the normal development/migration process; the query probe does not establish all physical keys, constraints or column types. System tables, arbitrary mappings, unknown schemas, reused payload tables and occupied types are not permitted. This tool cannot create, alter or drop physical tables or edit JSON schema files. The added `local/Schema/syslang.json` describes the existing native language table (`id`, `short`) already used by the Core usermanager; it creates no database table. Localized type descriptions use its actual language IDs. No database migration or index reset is included.
 
 Local verification uses the shared native XRM integration fixture: `php plugin/MissionBayXrm/test/Integration/XrmStructureSmoke.php`. The fixture tests the same Memora services, DataHawk compiler/executor, native structure and tag microservice forwarding, existing Read/Write tools, existing commit guard and program interpreter. Its native authorization double represents a verified decision but is not a live HMAC or UI test. All ordinary entry access rules remain in force.
+
+## Native account privacy (5.1.2)
+
+The classmap discovers `MemoraAccountPrivacyProvider`. It uses
+`MemoraAccountService` and the existing transactional Memora/DataHawk query path.
+It participates only when the selected native usermanager is Base3SystemUsermanager.
+See PRIVACY.md for retained data and the limits of account anonymization.
+
+The scoped native account anonymization result is COMPLETE only after
+the same account row, retired mode and non-authenticating password marker
+have been verified. A retry of an already verified retired account does
+not write a new row or delete related data.

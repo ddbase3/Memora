@@ -64,3 +64,35 @@ Native entry mutations process existing content, structural tags, relationships,
 ## Native structure administration
 
 The optional authorized structure administration capability processes existing scope, module, system tag and type definitions, localized descriptions, assignments, current verified actor identity and native administrative authorization decisions. Impact calculation reads global native membership identities, including archived/private entries, in bounded pages inside the existing transaction, but returns only aggregate counts, native structure identifiers and definition data. Internal membership identities contribute to an in-process fingerprint; no list of private entry identities or payloads is returned. Usage-only tag diagnosis does not expose hidden-only tag names. Structural descriptions and identifiers can nevertheless contain personal or confidential information. The ordinary entry-read boundary and native ACL are unchanged. No new native persistence, audit store, processor, credential, recipient or retention interval is added. Native shared/exclusive locking reads use the existing database connection. Structure changes do not modify entry contents or automatically remove previously retained data. Existing consumer retention, deletion, backup, access verification and external processing obligations remain applicable.
+
+## Native account privacy operations (5.1.2)
+
+The existing Memora DataHawk service reads the native XRM user row
+(`base3system_sysuser`) for scoped account information, access, portability
+and correction. It never exports the password field. The expressly approved
+account anonymization operation updates one row in place: name and fullname
+become `anon-<native-id>`, email becomes empty, password is replaced by a
+non-authenticating value and native mode is set to 3 (retired). Native ID,
+language, roles, groups, comments, activities, ACLs, user-data, profiles,
+files and all other XRM records remain. No XRM row is deleted by this
+operation. A transaction locks and rechecks the affected account; failed
+verification aborts the transaction. Repeating the operation on the same
+verified retired row is safe. The reserved ID 1 cannot be changed.
+
+The alias and surviving links are pseudonymous, not proof of irreversible
+anonymity of all XRM processing. Existing backups, historical content and
+personal data in other tables or modules remain and require separate review.
+No new recipients, tables, storage paths or configuration are introduced.
+Account login reuse through existing login-key integrations must be avoided;
+technical service principals remain separate. Existing XRM sessions must
+authenticate again after deployment because the session is now bound to the
+native ID. In-flight work is not terminated by this change.
+
+### Verification of scoped account completion
+
+The transaction verifies the fixed invalidation marker using an account-ID
+predicate without selecting or exporting the password field. For a previously
+retired account, it verifies the same row and marker without performing an
+additional write. COMPLETE certifies only the native row transformation.
+Historical content, related rows, technical service identities and backups
+are unaffected; no irreversible full-person anonymization is claimed.

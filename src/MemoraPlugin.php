@@ -55,6 +55,7 @@ use Base3\Memora\Service\MemoraEntityFileService;
 use Base3\Memora\Service\MemoraMetadataService;
 use Base3\Memora\Service\MemoraProfileService;
 use Base3\Memora\Service\MemoraQueryServiceAdapter;
+use Base3\Memora\Service\MemoraAccountService;
 use Base3\Memora\Service\MemoraRelationService;
 use Base3\Memora\Service\MemoraRoleResolver;
 use Base3\Memora\Service\MemoraStructureService;
@@ -128,6 +129,12 @@ class MemoraPlugin implements IPlugin, ICheck {
 					)
 				),
 				IContainer::SHARED
+			)
+
+			->set(
+				MemoraAccountService::class,
+				fn($c) => new MemoraAccountService($c->get(IMemoraQueryService::class)),
+				IContainer::SHARED | IContainer::NOOVERWRITE
 			)
 
 			->set(
