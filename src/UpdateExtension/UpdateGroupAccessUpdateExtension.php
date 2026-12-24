@@ -11,7 +11,7 @@
  * Licensed under GPL-3.0
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/memora
  * https://github.com/ddbase3/Memora
  **********************************************************************/
 
@@ -42,13 +42,22 @@ class UpdateGroupAccessUpdateExtension implements IMemoraUpdateExtension, ISorta
 		}
 
 		if (array_key_exists('replacegroupaccess', $patch)) {
-			$patch['replacegroupaccess'] = $this->normalizeAccessList($patch['replacegroupaccess'], 'replacegroupaccess');
+			$patch['replacegroupaccess'] = $this->normalizeAccessList(
+				$patch['replacegroupaccess'],
+				'replacegroupaccess'
+			);
 		}
 		if (array_key_exists('addgroupaccess', $patch)) {
-			$patch['addgroupaccess'] = $this->normalizeAccessList($patch['addgroupaccess'], 'addgroupaccess');
+			$patch['addgroupaccess'] = $this->normalizeAccessList(
+				$patch['addgroupaccess'],
+				'addgroupaccess'
+			);
 		}
 		if (array_key_exists('removegroupaccess', $patch)) {
-			$patch['removegroupaccess'] = $this->normalizeAccessList($patch['removegroupaccess'], 'removegroupaccess');
+			$patch['removegroupaccess'] = $this->normalizeAccessList(
+				$patch['removegroupaccess'],
+				'removegroupaccess'
+			);
 		}
 	}
 
@@ -66,7 +75,11 @@ class UpdateGroupAccessUpdateExtension implements IMemoraUpdateExtension, ISorta
 					'type' => 'op',
 					'operator' => '=',
 					'params' => [
-						[ 'type' => 'fld', 'table' => 'base3system_sysgroupaccess', 'field' => 'entry_id' ],
+						[
+							'type' => 'fld',
+							'table' => 'base3system_sysgroupaccess',
+							'field' => 'entry_id'
+						],
 						$entryId
 					]
 				]
@@ -107,7 +120,11 @@ class UpdateGroupAccessUpdateExtension implements IMemoraUpdateExtension, ISorta
 							'type' => 'op',
 							'operator' => '=',
 							'params' => [
-								[ 'type' => 'fld', 'table' => 'base3system_sysgroupaccess', 'field' => 'entry_id' ],
+								[
+									'type' => 'fld',
+									'table' => 'base3system_sysgroupaccess',
+									'field' => 'entry_id'
+								],
 								$entryId
 							]
 						],
@@ -115,7 +132,11 @@ class UpdateGroupAccessUpdateExtension implements IMemoraUpdateExtension, ISorta
 							'type' => 'op',
 							'operator' => '=',
 							'params' => [
-								[ 'type' => 'fld', 'table' => 'base3system_sysgroupaccess', 'field' => 'group_id' ],
+								[
+									'type' => 'fld',
+									'table' => 'base3system_sysgroupaccess',
+									'field' => 'group_id'
+								],
 								$item['group_id']
 							]
 						],
@@ -123,7 +144,11 @@ class UpdateGroupAccessUpdateExtension implements IMemoraUpdateExtension, ISorta
 							'type' => 'op',
 							'operator' => '=',
 							'params' => [
-								[ 'type' => 'fld', 'table' => 'base3system_sysgroupaccess', 'field' => 'mode' ],
+								[
+									'type' => 'fld',
+									'table' => 'base3system_sysgroupaccess',
+									'field' => 'mode'
+								],
 								$item['mode']
 							]
 						]

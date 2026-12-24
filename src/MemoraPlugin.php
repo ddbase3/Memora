@@ -11,7 +11,7 @@
  * Licensed under GPL-3.0
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/memora
  * https://github.com/ddbase3/Memora
  **********************************************************************/
 
@@ -167,9 +167,21 @@ class MemoraPlugin implements IPlugin, ICheck {
 				IContainer::SHARED | IContainer::NOOVERWRITE
 			)
 
-			->set(IMemoraInventoryReader::class, IEntityDataService::class, IContainer::ALIAS | IContainer::NOOVERWRITE)
-			->set(IMemoraEntryReadService::class, IEntityDataService::class, IContainer::ALIAS | IContainer::NOOVERWRITE)
-			->set(IMemoraEntryWriteService::class, IEntityDataService::class, IContainer::ALIAS | IContainer::NOOVERWRITE)
+			->set(
+				IMemoraInventoryReader::class,
+				IEntityDataService::class,
+				IContainer::ALIAS | IContainer::NOOVERWRITE
+			)
+			->set(
+				IMemoraEntryReadService::class,
+				IEntityDataService::class,
+				IContainer::ALIAS | IContainer::NOOVERWRITE
+			)
+			->set(
+				IMemoraEntryWriteService::class,
+				IEntityDataService::class,
+				IContainer::ALIAS | IContainer::NOOVERWRITE
+			)
 
 			->set(
 				IEntityFileService::class,
@@ -193,7 +205,10 @@ class MemoraPlugin implements IPlugin, ICheck {
 
 			->set(
 				MemoraResourceAuthorizationService::class,
-				fn($c) => new MemoraResourceAuthorizationService($c->get(IEntityDataService::class), $c->get(IUsermanager::class)),
+				fn($c) => new MemoraResourceAuthorizationService(
+					$c->get(IEntityDataService::class),
+					$c->get(IUsermanager::class)
+				),
 				IContainer::SHARED
 			)
 
@@ -206,7 +221,11 @@ class MemoraPlugin implements IPlugin, ICheck {
 				IContainer::SHARED
 			)
 
-			->set(IMemoraInventoryGrantReader::class, MemoraEntryAuthorizationAdministrationService::class, IContainer::ALIAS | IContainer::NOOVERWRITE)
+			->set(
+				IMemoraInventoryGrantReader::class,
+				MemoraEntryAuthorizationAdministrationService::class,
+				IContainer::ALIAS | IContainer::NOOVERWRITE
+			)
 
 			->set(
 				IEntityRelationService::class,
@@ -244,7 +263,11 @@ class MemoraPlugin implements IPlugin, ICheck {
 				IContainer::SHARED | IContainer::NOOVERWRITE
 			)
 
-			->set(IMemoraStructureService::class, IEntityStructureService::class, IContainer::ALIAS | IContainer::NOOVERWRITE)
+			->set(
+				IMemoraStructureService::class,
+				IEntityStructureService::class,
+				IContainer::ALIAS | IContainer::NOOVERWRITE
+			)
 			->set(
 				IMemoraStructureAdministrationService::class,
 				fn($c) => new MemoraStructureAdministrationService(
@@ -255,8 +278,16 @@ class MemoraPlugin implements IPlugin, ICheck {
 				),
 				IContainer::SHARED | IContainer::NOOVERWRITE
 			)
-			->set(IMemoraTypeCatalog::class, IEntityStructureService::class, IContainer::ALIAS | IContainer::NOOVERWRITE)
-			->set(IMemoraSystemTagCatalog::class, IEntityTagService::class, IContainer::ALIAS | IContainer::NOOVERWRITE)
+			->set(
+				IMemoraTypeCatalog::class,
+				IEntityStructureService::class,
+				IContainer::ALIAS | IContainer::NOOVERWRITE
+			)
+			->set(
+				IMemoraSystemTagCatalog::class,
+				IEntityTagService::class,
+				IContainer::ALIAS | IContainer::NOOVERWRITE
+			)
 
 			->set(
 				IEntityActivityService::class,

@@ -11,7 +11,7 @@
  * Licensed under GPL-3.0
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/memora
  * https://github.com/ddbase3/Memora
  **********************************************************************/
 
@@ -45,13 +45,21 @@ class LoadDataExtension implements IMemoraQueryExtension, ISortable {
 		// Helper fields for payload table resolution.
 		if (!in_array('type_dbtable', $existingAliases, true)) {
 			$query['fields'][] = [
-				'element' => [ 'type' => 'fld', 'table' => 'base3system_systype', 'field' => 'dbtable' ],
+				'element' => [
+					'type' => 'fld',
+					'table' => 'base3system_systype',
+					'field' => 'dbtable'
+				],
 				'alias' => 'type_dbtable'
 			];
 		}
 		if (!in_array('type_primary', $existingAliases, true)) {
 			$query['fields'][] = [
-				'element' => [ 'type' => 'fld', 'table' => 'base3system_systype', 'field' => 'primary' ],
+				'element' => [
+					'type' => 'fld',
+					'table' => 'base3system_systype',
+					'field' => 'primary'
+				],
 				'alias' => 'type_primary'
 			];
 		}
@@ -78,10 +86,12 @@ class LoadDataExtension implements IMemoraQueryExtension, ISortable {
 
 			if (!$dbtable || !$primary) continue;
 
-			$ids = array_values(array_filter(
-				array_column($entries, 'id'),
-				static fn($id): bool => $id !== null && $id !== ''
-			));
+			$ids = array_values(
+				array_filter(
+					array_column($entries, 'id'),
+					static fn($id): bool => $id !== null && $id !== ''
+				)
+			);
 
 			if (empty($ids)) continue;
 
@@ -94,7 +104,16 @@ class LoadDataExtension implements IMemoraQueryExtension, ISortable {
 			}
 			$payloadQuery = [
 				'type' => 'select',
-				'fields' => array_map(static fn(string $field): array => ['element' => ['type' => 'fld', 'table' => $dbtable, 'field' => $field]], $payloadFields),
+				'fields' => array_map(
+					static fn(string $field): array => [
+						'element' => [
+							'type' => 'fld',
+							'table' => $dbtable,
+							'field' => $field
+						]
+					],
+					$payloadFields
+				),
 				'table' => $dbtable,
 				'where' => [
 					'type' => 'op',
@@ -118,7 +137,10 @@ class LoadDataExtension implements IMemoraQueryExtension, ISortable {
 			}
 
 			foreach ($rows as &$row) {
-				if (($row['type_alias'] ?? null) === $typeAlias && array_key_exists($row['id'], $payloadById)) {
+				if (($row['type_alias'] ?? null) === $typeAlias && array_key_exists(
+					$row['id'],
+					$payloadById
+				)) {
 					$row['data'] = $payloadById[$row['id']];
 				}
 			}

@@ -11,7 +11,7 @@
  * Licensed under GPL-3.0
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/memora
  * https://github.com/ddbase3/Memora
  **********************************************************************/
 
@@ -60,24 +60,26 @@ class CreateBaseEntryCreateExtension implements IMemoraCreateExtension, ISortabl
 		$query = [
 			'type' => 'insert',
 			'table' => 'base3system_sysentry',
-			'values' => [[
-				'uuid' => [
-					'type' => 'fn',
-					'function' => 'UNHEX',
-					'params' => [ (string)$entry['uuid'] ]
-				],
-				'type_id' => (int)$context['type_id'],
-				'archive' => 0,
-				'dellock' => 0,
-				'connections' => (int)($entry['connections'] ?? 0),
-				'etag' => [
-					'type' => 'fn',
-					'function' => 'UNHEX',
-					'params' => [ (string)$entry['etag'] ]
-				],
-				'created' => (string)$entry['created'],
-				'changed' => (string)$entry['changed']
-			]]
+			'values' => [
+				[
+					'uuid' => [
+						'type' => 'fn',
+						'function' => 'UNHEX',
+						'params' => [ (string)$entry['uuid'] ]
+					],
+					'type_id' => (int)$context['type_id'],
+					'archive' => 0,
+					'dellock' => 0,
+					'connections' => (int)($entry['connections'] ?? 0),
+					'etag' => [
+						'type' => 'fn',
+						'function' => 'UNHEX',
+						'params' => [ (string)$entry['etag'] ]
+					],
+					'created' => (string)$entry['created'],
+					'changed' => (string)$entry['changed']
+				]
+			]
 		];
 
 		$result = $this->dataqueryservice->executeQuery($query);

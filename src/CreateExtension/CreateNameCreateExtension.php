@@ -11,7 +11,7 @@
  * Licensed under GPL-3.0
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/memora
  * https://github.com/ddbase3/Memora
  **********************************************************************/
 
@@ -49,11 +49,13 @@ class CreateNameCreateExtension implements IMemoraCreateExtension, ISortable {
 		$context['transaction_queries'][] = [
 			'type' => 'insert',
 			'table' => 'base3system_sysname',
-			'values' => [[
-				'entry_id' => (int)$context['entry_id'],
-				'lang_id' => self::DEFAULT_LANG_ID,
-				'name' => $name
-			]]
+			'values' => [
+				[
+					'entry_id' => (int)$context['entry_id'],
+					'lang_id' => self::DEFAULT_LANG_ID,
+					'name' => $name
+				]
+			]
 		];
 	}
 

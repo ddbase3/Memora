@@ -1,5 +1,20 @@
 <?php declare(strict_types=1);
 
+/***********************************************************************
+ * This file is part of Memora for BASE3 Framework.
+ *
+ * Memora is a modular XRM/CRM backend and knowledge graph for BASE3.
+ * It provides structured entities, relations, metadata and tags.
+ * ResourceFoundation contracts govern its shared entity services.
+ *
+ * Developed by Daniel Dahme
+ * Licensed under GPL-3.0
+ * https://www.gnu.org/licenses/gpl-3.0.en.html
+ *
+ * https://base3.de/v/memora
+ * https://github.com/ddbase3/Memora
+ **********************************************************************/
+
 if (PHP_SAPI !== 'cli') {
 	http_response_code(404);
 	exit;
@@ -18,7 +33,10 @@ if (($argv[1] ?? '') === '--clear') {
 }
 
 if (!is_file($path)) {
-	fwrite(STDERR, "No diagnostic file at $path\nCheck that the XRM HTTP PHP process can write there and shares the same temporary directory.\n");
+	fwrite(
+		STDERR,
+		"No diagnostic file at $path\nCheck that the XRM HTTP PHP process can write there and shares the same temporary directory.\n"
+	);
 	exit(1);
 }
 

@@ -11,7 +11,7 @@
  * Licensed under GPL-3.0
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/memora
  * https://github.com/ddbase3/Memora
  **********************************************************************/
 
@@ -32,12 +32,43 @@ class LoadTagsExtension implements IMemoraQueryExtension, ISortable {
 	public function processResult(array $rows, array $options): array {
 		$tags = [];
 		$table = 'base3system_systag';
-		foreach (array_chunk(array_values(array_unique(array_map('intval', array_column($rows, 'id')))), 500) as $ids) {
-			foreach ($this->dataqueryservice->executeQuery([
-				'type' => 'select', 'table' => $table,
-				'fields' => [['element' => Q::field($table, 'entry_id'), 'alias' => 'entry_id'], ['element' => Q::field($table, 'tag'), 'alias' => 'tag']],
-				'where' => Q::op('IN', Q::field($table, 'entry_id'), ...$ids)
-			])->rows as $tag) $tags[(int)$tag['entry_id']][] = (string)$tag['tag'];
+		foreach (array_chunk(
+			array_values(
+				array_unique(
+					array_map(
+						'intval',
+						array_column(
+							$rows,
+							'id'
+						)
+					)
+				)
+			),
+			500
+		) as $ids) {
+			foreach ($this->dataqueryservice->executeQuery(
+				[
+					'type' => 'select',
+					'table' => $table,
+					'fields' => [
+						[
+							'element' => Q::field(
+								$table,
+								'entry_id'
+							),
+							'alias' => 'entry_id'
+						],
+						[
+							'element' => Q::field(
+								$table,
+								'tag'
+							),
+							'alias' => 'tag'
+						]
+					],
+					'where' => Q::op('IN', Q::field($table, 'entry_id'), ...$ids)
+				]
+			)->rows as $tag) $tags[(int)$tag['entry_id']][] = (string)$tag['tag'];
 		}
 		foreach ($rows as &$row) {
 			$row['tags'] = $this->normalizeTags($tags[(int)$row['id']] ?? []);
@@ -50,7 +81,17 @@ class LoadTagsExtension implements IMemoraQueryExtension, ISortable {
 	protected function normalizeTags(mixed $value): array {
 		if ($value === null || $value === '') return [];
 		$tags = is_array($value) ? $value : explode(',', (string)$value);
-		return array_values(array_unique(array_filter(array_map('trim', $tags), static fn(string $tag): bool => $tag !== '')));
+		return array_values(
+			array_unique(
+				array_filter(
+					array_map(
+						'trim',
+						$tags
+					),
+					static fn(string $tag): bool => $tag !== ''
+				)
+			)
+		);
 	}
 
 	public function getPriority(): int { return 850; }

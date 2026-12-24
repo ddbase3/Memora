@@ -11,7 +11,7 @@
  * Licensed under GPL-3.0
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/memora
  * https://github.com/ddbase3/Memora
  **********************************************************************/
 
@@ -42,13 +42,21 @@ class UpdateAllocsUpdateExtension implements IMemoraUpdateExtension, ISortable {
 		}
 
 		if (array_key_exists('replaceallocs', $patch)) {
-			$patch['replaceallocs'] = $this->normalizeAllocs($patch['replaceallocs'], $entryId, 'replaceallocs');
+			$patch['replaceallocs'] = $this->normalizeAllocs(
+				$patch['replaceallocs'],
+				$entryId,
+				'replaceallocs'
+			);
 		}
 		if (array_key_exists('addallocs', $patch)) {
 			$patch['addallocs'] = $this->normalizeAllocs($patch['addallocs'], $entryId, 'addallocs');
 		}
 		if (array_key_exists('removeallocs', $patch)) {
-			$patch['removeallocs'] = $this->normalizePeerIds($patch['removeallocs'], $entryId, 'removeallocs');
+			$patch['removeallocs'] = $this->normalizePeerIds(
+				$patch['removeallocs'],
+				$entryId,
+				'removeallocs'
+			);
 		}
 	}
 
@@ -70,7 +78,11 @@ class UpdateAllocsUpdateExtension implements IMemoraUpdateExtension, ISortable {
 							'type' => 'op',
 							'operator' => '=',
 							'params' => [
-								[ 'type' => 'fld', 'table' => 'base3system_sysalloc', 'field' => 'entry_id_1' ],
+								[
+									'type' => 'fld',
+									'table' => 'base3system_sysalloc',
+									'field' => 'entry_id_1'
+								],
 								$entryId
 							]
 						],
@@ -78,7 +90,11 @@ class UpdateAllocsUpdateExtension implements IMemoraUpdateExtension, ISortable {
 							'type' => 'op',
 							'operator' => '=',
 							'params' => [
-								[ 'type' => 'fld', 'table' => 'base3system_sysalloc', 'field' => 'entry_id_2' ],
+								[
+									'type' => 'fld',
+									'table' => 'base3system_sysalloc',
+									'field' => 'entry_id_2'
+								],
 								$entryId
 							]
 						]
@@ -124,7 +140,11 @@ class UpdateAllocsUpdateExtension implements IMemoraUpdateExtension, ISortable {
 									'type' => 'op',
 									'operator' => '=',
 									'params' => [
-										[ 'type' => 'fld', 'table' => 'base3system_sysalloc', 'field' => 'entry_id_1' ],
+										[
+											'type' => 'fld',
+											'table' => 'base3system_sysalloc',
+											'field' => 'entry_id_1'
+										],
 										$entryId
 									]
 								],
@@ -132,7 +152,11 @@ class UpdateAllocsUpdateExtension implements IMemoraUpdateExtension, ISortable {
 									'type' => 'op',
 									'operator' => '=',
 									'params' => [
-										[ 'type' => 'fld', 'table' => 'base3system_sysalloc', 'field' => 'entry_id_2' ],
+										[
+											'type' => 'fld',
+											'table' => 'base3system_sysalloc',
+											'field' => 'entry_id_2'
+										],
 										$peerId
 									]
 								]
@@ -146,7 +170,11 @@ class UpdateAllocsUpdateExtension implements IMemoraUpdateExtension, ISortable {
 									'type' => 'op',
 									'operator' => '=',
 									'params' => [
-										[ 'type' => 'fld', 'table' => 'base3system_sysalloc', 'field' => 'entry_id_1' ],
+										[
+											'type' => 'fld',
+											'table' => 'base3system_sysalloc',
+											'field' => 'entry_id_1'
+										],
 										$peerId
 									]
 								],
@@ -154,7 +182,11 @@ class UpdateAllocsUpdateExtension implements IMemoraUpdateExtension, ISortable {
 									'type' => 'op',
 									'operator' => '=',
 									'params' => [
-										[ 'type' => 'fld', 'table' => 'base3system_sysalloc', 'field' => 'entry_id_2' ],
+										[
+											'type' => 'fld',
+											'table' => 'base3system_sysalloc',
+											'field' => 'entry_id_2'
+										],
 										$entryId
 									]
 								]

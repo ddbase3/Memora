@@ -1,12 +1,29 @@
 <?php declare(strict_types=1);
 
+/***********************************************************************
+ * This file is part of Memora for BASE3 Framework.
+ *
+ * Memora is a modular XRM/CRM backend and knowledge graph for BASE3.
+ * It provides structured entities, relations, metadata and tags.
+ * ResourceFoundation contracts govern its shared entity services.
+ *
+ * Developed by Daniel Dahme
+ * Licensed under GPL-3.0
+ * https://www.gnu.org/licenses/gpl-3.0.en.html
+ *
+ * https://base3.de/v/memora
+ * https://github.com/ddbase3/Memora
+ **********************************************************************/
+
 namespace Base3\Memora\Service;
 
 use Base3\CoreFoundation\Database\Api\IDatabase;
 use Base3\CoreFoundation\State\Api\IStateStore;
 use Base3\Memora\Search\SearchIndexWords;
 
-/** Maintains the existing local SQL search index. This is an internal worker service, not a resource API. */
+/**
+ * Maintains the existing local SQL search index. This is an internal worker service, not a resource API.
+ */
 final class MemoraSearchIndexService {
 
 	public const STATE_KEY = 'memora.searchindex.cursor.v1';
@@ -20,7 +37,9 @@ final class MemoraSearchIndexService {
 		private readonly IStateStore $state
 	) {}
 
-	/** Run one bounded batch, including cleanup; persists progress only after a successful entry commit. */
+	/**
+	 * Run one bounded batch, including cleanup; persists progress only after a successful entry commit.
+	 */
 	public function runBatch(): array {
 		$this->database->connect();
 		if (!$this->database->connected()) throw new \RuntimeException('memora.searchindex.database');
@@ -51,7 +70,13 @@ final class MemoraSearchIndexService {
 					$indexed++;
 				}
 				if (count($rows) < self::BATCH_SIZE) {
-					$cursor = ['phase' => 'incremental', 'from' => $cursor['since'], 'until' => null, 'changed' => $cursor['since'], 'id' => 0];
+					$cursor = [
+						'phase' => 'incremental',
+						'from' => $cursor['since'],
+						'until' => null,
+						'changed' => $cursor['since'],
+						'id' => 0
+					];
 					$this->saveCursor($cursor);
 				}
 			} else {
@@ -74,8 +99,10 @@ final class MemoraSearchIndexService {
 		$from = $this->quote($cursor['from']);
 		$until = $this->quote($cursor['until']);
 		$changed = $this->quote($cursor['changed']);
-		$rows = $this->rows('SELECT id, changed FROM base3system_sysentry WHERE changed >= ' . $from . ' AND changed < ' . $until
-			. ' AND (changed > ' . $changed . ' OR (changed = ' . $changed . ' AND id > ' . $cursor['id'] . ')) ORDER BY changed, id LIMIT ' . self::BATCH_SIZE);
+		$rows = $this->rows(
+			'SELECT id, changed FROM base3system_sysentry WHERE changed >= ' . $from . ' AND changed < ' . $until
+			. ' AND (changed > ' . $changed . ' OR (changed = ' . $changed . ' AND id > ' . $cursor['id'] . ')) ORDER BY changed, id LIMIT ' . self::BATCH_SIZE
+		);
 		foreach ($rows as $row) {
 			$this->indexEntry((int)$row['id']);
 			$cursor['changed'] = (string)$row['changed'];
@@ -92,7 +119,9 @@ final class MemoraSearchIndexService {
 		return count($rows);
 	}
 
-	/** Replaces all languages for one entry in a single transaction; also handles a concurrently deleted entry. */
+	/**
+	 * Replaces all languages for one entry in a single transaction; also handles a concurrently deleted entry.
+	 */
 	private function indexEntry(int $id): void {
 		$this->database->beginTransaction();
 		$this->check();
@@ -107,7 +136,12 @@ final class MemoraSearchIndexService {
 			}
 			$this->execute('DELETE FROM base3system_syssearch WHERE entry_id=' . $id);
 			foreach (array_chunk($values, 500) as $chunk) {
-				$this->execute('INSERT INTO base3system_syssearch (entry_id,lang_id,word) VALUES ' . implode(',', $chunk));
+				$this->execute(
+					'INSERT INTO base3system_syssearch (entry_id,lang_id,word) VALUES ' . implode(
+						',',
+						$chunk
+					)
+				);
 			}
 			$this->database->commit();
 			$this->check();
@@ -145,7 +179,14 @@ final class MemoraSearchIndexService {
 		foreach ($descriptions as $description) {
 			$lang = (int)($description[$descLang] ?? 0);
 			if ($lang <= 0) continue;
-			$texts[$lang] = ($texts[$lang] ?? '') . ' ' . $baseText . ' ' . $this->payloadText($description, $type['alias'], [(string)$type['desckey'], $descLang]);
+			$texts[$lang] = ($texts[$lang] ?? '') . ' ' . $baseText . ' ' . $this->payloadText(
+				$description,
+				$type['alias'],
+				[
+					(string)$type['desckey'],
+					$descLang
+				]
+			);
 		}
 		return $texts;
 	}
@@ -158,7 +199,10 @@ final class MemoraSearchIndexService {
 			if ($type === 'account' && preg_match('/^data[0-4]$/', $field)) continue;
 			if (preg_match('/password|passwd|secret|token|private.?key/i', $field)) continue;
 			if ($type === 'file' && in_array($field, ['tmpname', 'preview'], true)) continue;
-			if ($type === 'file' && $field === 'content' && !str_starts_with((string)($row['mime'] ?? ''), 'text/')) continue;
+			if ($type === 'file' && $field === 'content' && !str_starts_with(
+				(string)($row['mime'] ?? ''),
+				'text/'
+			)) continue;
 			if (!preg_match('//u', $value)) continue;
 			$values[] = $value;
 		}
@@ -185,10 +229,16 @@ final class MemoraSearchIndexService {
 			'incremental' => ['from', 'changed'],
 			default => throw new \RuntimeException('memora.searchindex.cursor')
 		};
-		if ($cursor['phase'] === 'incremental' && (!array_key_exists('until', $cursor))) throw new \RuntimeException('memora.searchindex.cursor');
+		if ($cursor['phase'] === 'incremental' && (!array_key_exists(
+			'until',
+			$cursor
+		))) throw new \RuntimeException('memora.searchindex.cursor');
 		if (isset($cursor['until'])) $fields[] = 'until';
 		foreach ($fields as $field) {
-			if (!is_string($cursor[$field] ?? null) || !preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/D', $cursor[$field])) throw new \RuntimeException('memora.searchindex.cursor');
+			if (!is_string($cursor[$field] ?? null) || !preg_match(
+				'/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/D',
+				$cursor[$field]
+			)) throw new \RuntimeException('memora.searchindex.cursor');
 		}
 	}
 
@@ -199,12 +249,18 @@ final class MemoraSearchIndexService {
 	}
 
 	private function payloadTable(string $name): string {
-		if (!preg_match('/^base3system_entry[a-zA-Z0-9_]+$/D', $name)) throw new \RuntimeException('memora.searchindex.payload_table');
+		if (!preg_match(
+			'/^base3system_entry[a-zA-Z0-9_]+$/D',
+			$name
+		)) throw new \RuntimeException('memora.searchindex.payload_table');
 		return $this->identifier($name);
 	}
 
 	private function identifier(string $name): string {
-		if (!preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/D', $name)) throw new \RuntimeException('memora.searchindex.identifier');
+		if (!preg_match(
+			'/^[A-Za-z_][A-Za-z0-9_]*$/D',
+			$name
+		)) throw new \RuntimeException('memora.searchindex.identifier');
 		return '`' . $name . '`';
 	}
 

@@ -11,7 +11,7 @@
  * Licensed under GPL-3.0
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/memora
  * https://github.com/ddbase3/Memora
  **********************************************************************/
 
@@ -68,13 +68,19 @@ class MemoraEntityDataService implements IMemoraEntryWriteService, IMemoraInvent
 			'orderdir' => 'ASC',
 			'limitcount' => $limit,
 			'filter' => [
-				'type' => 'op', 'operator' => 'AND',
+				'type' => 'op',
+				'operator' => 'AND',
 				'params' => [
 					$this->inventoryContentFilter(),
 					[
-						'type' => 'op', 'operator' => '>',
+						'type' => 'op',
+						'operator' => '>',
 						'params' => [
-							['type' => 'fld', 'table' => 'base3system_sysentry', 'field' => 'id'],
+							[
+								'type' => 'fld',
+								'table' => 'base3system_sysentry',
+								'field' => 'id'
+							],
 							$afterId
 						]
 					]
@@ -88,7 +94,12 @@ class MemoraEntityDataService implements IMemoraEntryWriteService, IMemoraInvent
 
 	public function getInventoryEntry(int $id, bool $withPayload = false): ?array {
 		if ($id <= 0) throw new \InvalidArgumentException('Invalid inventory entry ID.');
-		$options = ['entry' => $id, 'archive' => 'all', 'loadtype' => true, 'filter' => $this->inventoryContentFilter()];
+		$options = [
+			'entry' => $id,
+			'archive' => 'all',
+			'loadtype' => true,
+			'filter' => $this->inventoryContentFilter()
+		];
 		if ($withPayload) $options += ['loaddata' => true, 'loadname' => true];
 		$rows = $this->readEntries($options, $this->getInventoryExtensions());
 		return $rows[0] ?? null;
@@ -99,9 +110,14 @@ class MemoraEntityDataService implements IMemoraEntryWriteService, IMemoraInvent
 		foreach ($ids as $id) {
 			if (!is_int($id) || $id <= 0) throw new \InvalidArgumentException('Invalid inventory reference ID.');
 		}
-		return $this->readEntries([
-			'entry' => array_values(array_unique($ids)), 'archive' => 'all', 'loadtype' => true
-		], $this->getInventoryExtensions());
+		return $this->readEntries(
+			[
+				'entry' => array_values(array_unique($ids)),
+				'archive' => 'all',
+				'loadtype' => true
+			],
+			$this->getInventoryExtensions()
+		);
 	}
 
 	/**
@@ -111,7 +127,8 @@ class MemoraEntityDataService implements IMemoraEntryWriteService, IMemoraInvent
 	 */
 	private function inventoryContentFilter(): array {
 		return [
-			'type' => 'op', 'operator' => '!=',
+			'type' => 'op',
+			'operator' => '!=',
 			'params' => [
 				['type' => 'fld', 'table' => 'base3system_sysentry', 'field' => 'type_id'],
 				1
@@ -128,9 +145,13 @@ class MemoraEntityDataService implements IMemoraEntryWriteService, IMemoraInvent
 	private function getInventoryExtensions(): array {
 		// Only the native actor-dependent access projections are omitted for the
 		// internal storage snapshot. No request option can select this path.
-		return array_values(array_filter($this->getQueryExtensions(), static fn($extension): bool =>
+		return array_values(
+			array_filter(
+				$this->getQueryExtensions(),
+				static fn($extension): bool =>
 			!($extension instanceof AccessExtension) && !($extension instanceof LoadAccessExtension)
-		));
+			)
+		);
 	}
 
 	private function buildEntryQuery(array $options, array $extensions): array {
@@ -167,15 +188,30 @@ class MemoraEntityDataService implements IMemoraEntryWriteService, IMemoraInvent
 		return $rows;
 	}
 
-	/** Fail closed if a required native read extension is not available in the class map. */
+	/**
+	 * Fail closed if a required native read extension is not available in the class map.
+	 */
 	private function getReadQueryExtensions(): array {
 		$extensions = $this->getQueryExtensions();
 		foreach ([
-			'BaseFieldsExtension', 'AccessExtension', 'FilterByCustomSqlExtension', 'FilterByEntryExtension',
-			'FilterByTypeExtension', 'FilterByModuleExtension', 'FilterByTagExtension', 'FilterByArchiveExtension',
-			'FilterBySpecialSearchExtension', 'LoadNameExtension', 'LoadTypeExtension', 'LoadAccessExtension',
-			'LoadDataExtension', 'LoadMetadataExtension', 'LoadTagsExtension', 'DefaultGroupingExtension',
-			'OrderExtension', 'LimitExtension'
+			'BaseFieldsExtension',
+			'AccessExtension',
+			'FilterByCustomSqlExtension',
+			'FilterByEntryExtension',
+			'FilterByTypeExtension',
+			'FilterByModuleExtension',
+			'FilterByTagExtension',
+			'FilterByArchiveExtension',
+			'FilterBySpecialSearchExtension',
+			'LoadNameExtension',
+			'LoadTypeExtension',
+			'LoadAccessExtension',
+			'LoadDataExtension',
+			'LoadMetadataExtension',
+			'LoadTagsExtension',
+			'DefaultGroupingExtension',
+			'OrderExtension',
+			'LimitExtension'
 		] as $name) {
 			$class = 'Base3\\Memora\\Extension\\' . $name;
 			if (!array_filter($extensions, static fn($extension): bool => $extension instanceof $class)) {
@@ -185,9 +221,22 @@ class MemoraEntityDataService implements IMemoraEntryWriteService, IMemoraInvent
 		return $extensions;
 	}
 
-	/** The same native selection extensions are used for search, counts, aggregation and every relationship hop. */
+	/**
+	 * The same native selection extensions are used for search, counts, aggregation and every relationship hop.
+	 */
 	private function readableIds(EntryReadQuery $builder, array $criteria, int $depth = 0): array {
-		$options = $builder->options($criteria, fn(array $peer, int $level): array => $this->readableIds($builder, $peer, $level), $depth);
+		$options = $builder->options(
+			$criteria,
+			fn(
+				array $peer,
+				int $level
+			): array => $this->readableIds(
+				$builder,
+				$peer,
+				$level
+			),
+			$depth
+		);
 		$query = $this->buildEntryQuery($options, $this->getReadQueryExtensions());
 		$query['fields'] = [['element' => Q::field(Q::ENTRY, 'id')]];
 		$query['distinct'] = true;
@@ -195,12 +244,33 @@ class MemoraEntityDataService implements IMemoraEntryWriteService, IMemoraInvent
 		return $query;
 	}
 
-	public function searchReadEntries(array $criteria, array $include, array $order, int $limit, int $offset, bool $includeCount = false, ?array $fields = null): array {
+	public function searchReadEntries(
+		array $criteria,
+		array $include,
+		array $order,
+		int $limit,
+		int $offset,
+		bool $includeCount = false,
+		?array $fields = null
+	): array {
 		$this->validatePage($limit, $offset);
 		$fieldCatalog = new EntryReadFields($this->dataqueryservice, $this->structure);
 		$builder = new EntryReadQuery($fieldCatalog);
-		$options = $builder->options($criteria, fn(array $peer, int $depth): array => $this->readableIds($builder, $peer, $depth));
-		if (!array_is_list($include) || array_diff($include, EntryReadFields::PROJECTION_SECTIONS)) throw new \InvalidArgumentException('Unsupported read projection.');
+		$options = $builder->options(
+			$criteria,
+			fn(
+				array $peer,
+				int $depth
+			): array => $this->readableIds(
+				$builder,
+				$peer,
+				$depth
+			)
+		);
+		if (!array_is_list($include) || array_diff(
+			$include,
+			EntryReadFields::PROJECTION_SECTIONS
+		)) throw new \InvalidArgumentException('Unsupported read projection.');
 		if ($fields !== null && $include !== []) throw new \InvalidArgumentException('Use fields or include, not both.');
 		$projection = $fields === null ? null : $fieldCatalog->projection($fields, $options['type'] ?? []);
 		if ($projection !== null) {
@@ -208,15 +278,48 @@ class MemoraEntityDataService implements IMemoraEntryWriteService, IMemoraInvent
 			if ($projection['data_by_type'] !== null) $options['readpayloadfields'] = $projection['data_by_type'];
 			if ($projection['metadata_keys'] !== null) $options['readmetadatakeys'] = $projection['metadata_keys'];
 		}
-		$options += ['loadname' => $projection === null || in_array('name', $projection['fields'], true), 'localizedname' => true, 'loadtype' => true, 'readmetadataobjects' => true, 'limitcount' => $limit + 1, 'limitoffset' => $offset];
-		foreach (['data' => 'loaddata', 'system_tags' => 'loadtags', 'metadata' => 'loadmetadata', 'access' => 'loadaccess'] as $name => $option) $options[$option] = in_array($name, $include, true);
+		$options += [
+			'loadname' => $projection === null || in_array(
+				'name',
+				$projection['fields'],
+				true
+			),
+			'localizedname' => true,
+			'loadtype' => true,
+			'readmetadataobjects' => true,
+			'limitcount' => $limit + 1,
+			'limitoffset' => $offset
+		];
+		foreach ([
+			'data' => 'loaddata',
+			'system_tags' => 'loadtags',
+			'metadata' => 'loadmetadata',
+			'access' => 'loadaccess'
+		] as $name => $option) $options[$option] = in_array(
+			$name,
+			$include,
+			true
+		);
 		if (!array_is_list($order) || count($order) > 3) throw new \InvalidArgumentException('Order supports up to three fields.');
 		$orderExpressions = [];
 		$types = $criteria['types'] ?? [];
 		foreach ($order as $item) {
-			if (!is_array($item) || array_diff(array_keys($item), ['field', 'direction']) || !is_string($item['field'] ?? null)) throw new \InvalidArgumentException('Invalid ordering.');
+			if (!is_array($item) || array_diff(
+				array_keys($item),
+				[
+					'field',
+					'direction'
+				]
+			) || !is_string($item['field'] ?? null)) throw new \InvalidArgumentException('Invalid ordering.');
 			$direction = strtoupper((string)($item['direction'] ?? 'ASC'));
-			if (!in_array($direction, ['ASC', 'DESC'], true)) throw new \InvalidArgumentException('Invalid order direction.');
+			if (!in_array(
+				$direction,
+				[
+					'ASC',
+					'DESC'
+				],
+				true
+			)) throw new \InvalidArgumentException('Invalid order direction.');
 			if ($item['field'] === 'name') $options['loadname'] = true;
 			[$element, $type] = $builder->field($item['field'], $types);
 			if ($type === 'json') throw new \InvalidArgumentException('JSON objects are not sortable.');
@@ -227,27 +330,68 @@ class MemoraEntityDataService implements IMemoraEntryWriteService, IMemoraInvent
 		$rows = $this->readEntries($options, $this->getReadQueryExtensions());
 		$more = count($rows) > $limit;
 		$items = [];
-		foreach (array_slice($rows, 0, $limit) as $row) $items[] = $this->projectReadRow($row, $fieldCatalog, $include, $projection);
+		foreach (array_slice(
+			$rows,
+			0,
+			$limit
+		) as $row) $items[] = $this->projectReadRow(
+			$row,
+			$fieldCatalog,
+			$include,
+			$projection
+		);
 		return [
-			'items' => $items, 'total' => $includeCount ? $this->countReadEntries($criteria) : null,
-			'limit' => $limit, 'offset' => $offset, 'has_more' => $more, 'next_offset' => $more ? $offset + count($items) : null
+			'items' => $items,
+			'total' => $includeCount ? $this->countReadEntries($criteria) : null,
+			'limit' => $limit,
+			'offset' => $offset,
+			'has_more' => $more,
+			'next_offset' => $more ? $offset + count($items) : null
 		];
 	}
 
 	public function countReadEntries(array $criteria): int {
 		$builder = new EntryReadQuery(new EntryReadFields($this->dataqueryservice, $this->structure));
 		$query = $this->readableIds($builder, $criteria);
-		$query['fields'] = [['element' => Q::fn('COUNT', Q::field(Q::ENTRY, 'id')) + ['distinct' => true], 'alias' => 'total']];
+		$query['fields'] = [
+			[
+				'element' => Q::fn(
+					'COUNT',
+					Q::field(
+						Q::ENTRY,
+						'id'
+					)
+				) + ['distinct' => true],
+				'alias' => 'total'
+			]
+		];
 		unset($query['distinct']);
 		$rows = $this->dataqueryservice->executeQuery($query)->rows;
 		if (!isset($rows[0]['total']) || !is_numeric($rows[0]['total'])) throw new \RuntimeException('Count query returned no total.');
 		return (int)$rows[0]['total'];
 	}
 
-	public function aggregateReadEntries(array $criteria, array $groupBy, string $operation, ?string $field, int $limit, int $offset): array {
+	public function aggregateReadEntries(
+		array $criteria,
+		array $groupBy,
+		string $operation,
+		?string $field,
+		int $limit,
+		int $offset
+	): array {
 		$this->validatePage($limit, $offset);
 		if (!array_is_list($groupBy) || count($groupBy) > 2 || count(array_unique($groupBy)) !== count($groupBy)) throw new \InvalidArgumentException('Group by up to two distinct fields.');
-		if (!in_array($operation, ['count', 'sum', 'min', 'max', 'avg'], true)) throw new \InvalidArgumentException('Unsupported aggregation.');
+		if (!in_array(
+			$operation,
+			[
+				'count',
+				'sum',
+				'min',
+				'max',
+				'avg'
+			],
+			true
+		)) throw new \InvalidArgumentException('Unsupported aggregation.');
 		$builder = new EntryReadQuery(new EntryReadFields($this->dataqueryservice, $this->structure));
 		$selected = ['type' => 'subquery', 'query' => $this->readableIds($builder, $criteria)];
 		$types = $criteria['types'] ?? [];
@@ -267,7 +411,18 @@ class MemoraEntityDataService implements IMemoraEntryWriteService, IMemoraInvent
 			foreach ($groupBy as $group) {
 				if (!is_string($group)) throw new \InvalidArgumentException('Invalid group field.');
 				if (in_array($group, ['created_month', 'changed_month'], true)) {
-					$groups[] = Q::fn('DATE_FORMAT', Q::field(Q::ENTRY, substr($group, 0, -6)), '%Y-%m');
+					$groups[] = Q::fn(
+						'DATE_FORMAT',
+						Q::field(
+							Q::ENTRY,
+							substr(
+								$group,
+								0,
+								-6
+							)
+						),
+						'%Y-%m'
+					);
 					$groupTypes[] = 'string';
 					continue;
 				}
@@ -282,12 +437,28 @@ class MemoraEntityDataService implements IMemoraEntryWriteService, IMemoraInvent
 		$entries = Q::fn('COUNT', $id) + ['distinct' => true];
 		$value = $entries;
 		if ($operation !== 'count') {
-			if ($field === null || in_array($field, ['entry_id'], true)) throw new \InvalidArgumentException('Select a numeric measure field.');
+			if ($field === null || in_array(
+				$field,
+				['entry_id'],
+				true
+			)) throw new \InvalidArgumentException('Select a numeric measure field.');
 			[$expression, $type] = $builder->field($field, $types);
-			if (!in_array($type, EntryReadFields::NUMERIC_TYPES, true)) throw new \InvalidArgumentException('Numeric measure required.');
+			if (!in_array(
+				$type,
+				EntryReadFields::NUMERIC_TYPES,
+				true
+			)) throw new \InvalidArgumentException('Numeric measure required.');
 			$value = Q::fn(strtoupper($operation), $expression);
 		}
-		$query = ['type' => 'select', 'table' => $table, 'fields' => [], 'where' => Q::combine('AND', $conditions)];
+		$query = [
+			'type' => 'select',
+			'table' => $table,
+			'fields' => [],
+			'where' => Q::combine(
+				'AND',
+				$conditions
+			)
+		];
 		foreach ($groups as $index => $expression) {
 			$query['fields'][] = ['element' => $expression, 'alias' => 'group_' . $index];
 			$query['group_by'][] = $expression;
@@ -301,11 +472,24 @@ class MemoraEntityDataService implements IMemoraEntryWriteService, IMemoraInvent
 		$items = [];
 		foreach (array_slice($rows, 0, $limit) as $row) {
 			$group = new \stdClass();
-			foreach ($groupBy as $index => $name) $group->{$name} = EntryReadFields::normalize($row['group_' . $index] ?? null, $groupTypes[$index]);
-			$items[] = ['group' => $group, 'entry_count' => (int)$row['entry_count'], 'value' => $row['value'] === null ? null : ($operation === 'count' ? (int)$row['value'] : (float)$row['value'])];
+			foreach ($groupBy as $index => $name) $group->{$name} = EntryReadFields::normalize(
+				$row['group_' . $index] ?? null,
+				$groupTypes[$index]
+			);
+			$items[] = [
+				'group' => $group,
+				'entry_count' => (int)$row['entry_count'],
+				'value' => $row['value'] === null ? null : ($operation === 'count' ? (int)$row['value'] : (float)$row['value'])
+			];
 		}
 		$more = count($rows) > $limit;
-		return ['items' => $items, 'limit' => $limit, 'offset' => $offset, 'has_more' => $more, 'next_offset' => $more ? $offset + count($items) : null];
+		return [
+			'items' => $items,
+			'limit' => $limit,
+			'offset' => $offset,
+			'has_more' => $more,
+			'next_offset' => $more ? $offset + count($items) : null
+		];
 	}
 
 	public function getReadFields(string $type): array {
@@ -317,10 +501,39 @@ class MemoraEntityDataService implements IMemoraEntryWriteService, IMemoraInvent
 			$operators = ['exists'];
 			if ($kind !== 'json') {
 				$operators = ['eq', 'ne', 'in', 'exists'];
-				if (in_array($kind, [...EntryReadFields::NUMERIC_TYPES, ...EntryReadFields::DATE_TYPES], true)) array_push($operators, 'gt', 'gte', 'lt', 'lte');
-				if (in_array($kind, EntryReadFields::TEXT_TYPES, true)) array_push($operators, 'contains', 'prefix', 'keyword', 'phrase');
+				if (in_array(
+					$kind,
+					[
+						...EntryReadFields::NUMERIC_TYPES,
+						...EntryReadFields::DATE_TYPES
+					],
+					true
+				)) array_push(
+					$operators,
+					'gt',
+					'gte',
+					'lt',
+					'lte'
+				);
+				if (in_array(
+					$kind,
+					EntryReadFields::TEXT_TYPES,
+					true
+				)) array_push(
+					$operators,
+					'contains',
+					'prefix',
+					'keyword',
+					'phrase'
+				);
 			}
-			$out[] = ['field' => 'data.' . $name, 'type' => $kind, 'description' => $meta->description ?? '', 'nullable' => $meta->nullable, 'operators' => $operators];
+			$out[] = [
+				'field' => 'data.' . $name,
+				'type' => $kind,
+				'description' => $meta->description ?? '',
+				'nullable' => $meta->nullable,
+				'operators' => $operators
+			];
 		}
 		return $out;
 	}
@@ -329,10 +542,18 @@ class MemoraEntityDataService implements IMemoraEntryWriteService, IMemoraInvent
 		if ($limit < 1 || $limit > 100 || $offset < 0 || $offset > 10000000) throw new \InvalidArgumentException('Invalid page size or offset.');
 	}
 
-	private function projectReadRow(array $row, EntryReadFields $fields, array $include, ?array $projection): array {
+	private function projectReadRow(
+		array $row,
+		EntryReadFields $fields,
+		array $include,
+		?array $projection
+	): array {
 		$type = (string)($row['type'] ?? '');
 		$uuid = strtoupper((string)($row['uuid'] ?? ''));
-		if ((int)($row['id'] ?? 0) <= 0 || !preg_match('/^[0-9A-F]{32}$/D', $uuid) || $type === '') throw new \RuntimeException('Native entry identity is incomplete.');
+		if ((int)($row['id'] ?? 0) <= 0 || !preg_match(
+			'/^[0-9A-F]{32}$/D',
+			$uuid
+		) || $type === '') throw new \RuntimeException('Native entry identity is incomplete.');
 		$data = null;
 		if (in_array('data', $include, true)) {
 			$data = new \stdClass();
@@ -340,11 +561,20 @@ class MemoraEntityDataService implements IMemoraEntryWriteService, IMemoraInvent
 			if ($projection !== null && $projection['data_keys'] !== null) {
 				foreach ($projection['data_keys'] as $name) {
 					$meta = $definition['fields'][$name] ?? null;
-					$data->{$name} = $meta === null ? null : EntryReadFields::normalize($row['data'][$name] ?? null, $meta->type);
+					$data->{$name} = $meta === null ? null : EntryReadFields::normalize(
+						$row['data'][$name] ?? null,
+						$meta->type
+					);
 				}
 			} else {
 				foreach ($definition['fields'] as $name => $meta) {
-					if (array_key_exists($name, $row['data'] ?? [])) $data->{$name} = EntryReadFields::normalize($row['data'][$name], $meta->type);
+					if (array_key_exists(
+						$name,
+						$row['data'] ?? []
+					)) $data->{$name} = EntryReadFields::normalize(
+						$row['data'][$name],
+						$meta->type
+					);
 				}
 			}
 		}
@@ -358,13 +588,27 @@ class MemoraEntityDataService implements IMemoraEntryWriteService, IMemoraInvent
 			}
 		}
 		$item = [
-			'entry_id' => (int)$row['id'], 'entry_uuid' => $uuid, 'type' => $type,
+			'entry_id' => (int)$row['id'],
+			'entry_uuid' => $uuid,
+			'type' => $type,
 			'name' => isset($row['name']) ? (string)$row['name'] : null,
-			'archive' => (bool)$row['archive'], 'dellock' => (bool)$row['dellock'],
-			'created' => isset($row['created']) ? (string)$row['created'] : null, 'changed' => isset($row['changed']) ? (string)$row['changed'] : null,
+			'archive' => (bool)$row['archive'],
+			'dellock' => (bool)$row['dellock'],
+			'created' => isset($row['created']) ? (string)$row['created'] : null,
+			'changed' => isset($row['changed']) ? (string)$row['changed'] : null,
 			'etag' => isset($row['etag']) ? strtoupper((string)$row['etag']) : null,
-			'data' => $data, 'metadata' => $metadata,
-			'system_tags' => in_array('system_tags', $include, true) ? array_values(array_map('strval', $row['tags'] ?? [])) : null,
+			'data' => $data,
+			'metadata' => $metadata,
+			'system_tags' => in_array(
+				'system_tags',
+				$include,
+				true
+			) ? array_values(
+				array_map(
+					'strval',
+					$row['tags'] ?? []
+				)
+			) : null,
 			'access' => in_array('access', $include, true) ? (string)($row['access'] ?? 'none') : null
 		];
 		return $projection === null ? $item : array_intersect_key($item, array_flip($projection['fields']));
@@ -380,19 +624,47 @@ class MemoraEntityDataService implements IMemoraEntryWriteService, IMemoraInvent
 		foreach ($entryIds as $id) if (!is_int($id) || $id <= 0) throw new \InvalidArgumentException('Invalid write entry identity.');
 		$ids = array_values(array_unique($entryIds));
 		sort($ids, SORT_NUMERIC);
-		return $this->dataqueryservice->runInTransaction(function() use ($ids, $operation): mixed {
+		return $this->dataqueryservice->runInTransaction(
+			function() use ($ids, $operation): mixed {
 			$this->structure->lockDefinitionsForEntryWrite();
 			if ($ids) {
 				$table = 'base3system_sysentry';
 				$field = Q::field($table, 'id');
-				$rows = $this->dataqueryservice->executeQuery([
-					'type' => 'select', 'table' => $table, 'fields' => [['element' => $field, 'alias' => 'id']],
-					'where' => Q::op('IN', $field, ...$ids), 'order_by' => [['element' => $field, 'direction' => 'ASC']], 'for_update' => true
-				])->rows;
-				if (array_map('intval', array_column($rows, 'id')) !== $ids) throw new \RuntimeException('One or more write entries no longer exist.');
+				$rows = $this->dataqueryservice->executeQuery(
+					[
+						'type' => 'select',
+						'table' => $table,
+						'fields' => [
+							[
+								'element' => $field,
+								'alias' => 'id'
+							]
+						],
+						'where' => Q::op(
+							'IN',
+							$field,
+							...$ids
+						),
+						'order_by' => [
+							[
+								'element' => $field,
+								'direction' => 'ASC'
+							]
+						],
+						'for_update' => true
+					]
+				)->rows;
+				if (array_map(
+					'intval',
+					array_column(
+						$rows,
+						'id'
+					)
+				) !== $ids) throw new \RuntimeException('One or more write entries no longer exist.');
 			}
 			return $operation();
-		});
+		}
+		);
 	}
 
 	public function getWriteFields(string $type): array {
@@ -400,18 +672,42 @@ class MemoraEntityDataService implements IMemoraEntryWriteService, IMemoraInvent
 		if ($definition['primary'] !== 'id' || !$this->dataqueryservice->getTable($definition['table'])) throw new \InvalidArgumentException('Type has no supported native write schema.');
 		$out = [];
 		foreach ($definition['fields'] as $name => $meta) {
-			if ($meta->primaryKey || in_array($name, ['id', 'uuid', 'etag', 'created', 'changed'], true)) continue;
+			if ($meta->primaryKey || in_array(
+				$name,
+				[
+					'id',
+					'uuid',
+					'etag',
+					'created',
+					'changed'
+				],
+				true
+			)) continue;
 			if ($type === 'file' && in_array($name, ['filename', 'mime', 'size'], true)) continue;
-			$out[] = ['field' => $name, 'type' => strtolower($meta->type), 'description' => $meta->description ?? '', 'nullable' => $meta->nullable, 'required' => !$meta->nullable];
+			$out[] = [
+				'field' => $name,
+				'type' => strtolower($meta->type),
+				'description' => $meta->description ?? '',
+				'nullable' => $meta->nullable,
+				'required' => !$meta->nullable
+			];
 		}
 		return $out;
 	}
 
 	public function createEntry(array $data): int|string {
-		return $this->withWriteTransaction($this->writePeerIds($data['entry'] ?? $data, ['allocs']), fn() => $this->createEntryInTransaction($data));
+		return $this->withWriteTransaction(
+			$this->writePeerIds(
+				$data['entry'] ?? $data,
+				['allocs']
+			),
+			fn() => $this->createEntryInTransaction($data)
+		);
 	}
 
-	/** @return int[] Existing peer IDs addressed by the native payload. */
+	/**
+	 * @return int[] Existing peer IDs addressed by the native payload.
+	 */
 	private function writePeerIds(array $payload, array $keys): array {
 		$ids = [];
 		foreach ($keys as $key) foreach (is_array($payload[$key] ?? null) ? $payload[$key] : [] as $id) {
@@ -455,28 +751,61 @@ class MemoraEntityDataService implements IMemoraEntryWriteService, IMemoraInvent
 		}
 
 		if (empty($context['entry_id'])) throw new \RuntimeException("Create pipeline finished without an entry id.");
-		if ($context['transaction_queries']) $this->dataqueryservice->executeQuery(['type' => 'transaction', 'queries' => $context['transaction_queries']]);
-		$this->dataqueryservice->afterCommit(function() use ($extensions, $entry, $context): void {
+		if ($context['transaction_queries']) $this->dataqueryservice->executeQuery(
+			[
+				'type' => 'transaction',
+				'queries' => $context['transaction_queries']
+			]
+		);
+		$this->dataqueryservice->afterCommit(
+			function() use ($extensions, $entry, $context): void {
 			try {
-				foreach ($extensions as $ext) if ($ext->isApplicable($entry)) $ext->afterCreate($entry, $context);
+				foreach ($extensions as $ext) if ($ext->isApplicable($entry)) $ext->afterCreate(
+					$entry,
+					$context
+				);
 			} catch (\Throwable $e) {
 				error_log('Memora post-create observer failed: ' . $e::class);
 			} finally {
-				$this->publishChange('created', (int)$context['entry_id'], is_array($entry['allocs'] ?? null) ? $entry['allocs'] : []);
+				$this->publishChange(
+					'created',
+					(int)$context['entry_id'],
+					is_array($entry['allocs'] ?? null) ? $entry['allocs'] : []
+				);
 			}
-		});
+		}
+		);
 		return $context['entry_id'];
 	}
 
 	public function updateEntry(int|string $id, array $patch): int|string {
 		if (!ctype_digit((string)$id) || (int)$id <= 0) throw new \InvalidArgumentException('Invalid entry id.');
 		$nativePatch = $patch['patch'] ?? $patch;
-		return $this->withWriteTransaction(array_merge([(int)$id], $this->writePeerIds($nativePatch, ['addallocs', 'removeallocs', 'replaceallocs'])), function() use ($id, $patch, $nativePatch): int|string {
+		return $this->withWriteTransaction(
+			array_merge(
+				[(int)$id],
+				$this->writePeerIds(
+					$nativePatch,
+					[
+						'addallocs',
+						'removeallocs',
+						'replaceallocs'
+					]
+				)
+			),
+			function() use ($id, $patch, $nativePatch): int|string {
 			if (array_key_exists('replaceallocs', $nativePatch)) {
-				return $this->withWriteTransaction($this->readRelationPeerIds((int)$id), fn() => $this->updateEntryInTransaction($id, $patch));
+				return $this->withWriteTransaction(
+					$this->readRelationPeerIds((int)$id),
+					fn() => $this->updateEntryInTransaction(
+						$id,
+						$patch
+					)
+				);
 			}
 			return $this->updateEntryInTransaction($id, $patch);
-		});
+		}
+		);
 	}
 
 	private function updateEntryInTransaction(int|string $id, array $patch): int|string {
@@ -486,9 +815,12 @@ class MemoraEntityDataService implements IMemoraEntryWriteService, IMemoraInvent
 			throw new \InvalidArgumentException("updateEntry expects a non-empty patch array.");
 		}
 
-		$currentEntry = $this->getEntry($id, [
-			'loadaccess' => true
-		]);
+		$currentEntry = $this->getEntry(
+			$id,
+			[
+				'loadaccess' => true
+			]
+		);
 
 		if ($currentEntry === null) {
 			throw new \RuntimeException("Entry not found: " . $id);
@@ -530,51 +862,86 @@ class MemoraEntityDataService implements IMemoraEntryWriteService, IMemoraInvent
 		}
 
 		$affectedPeers = $this->affectedUpdatePeers((int)$id, $patch);
-		$this->dataqueryservice->executeQuery([
-			'type' => 'transaction',
-			'queries' => $txQueries
-		]);
+		$this->dataqueryservice->executeQuery(
+			[
+				'type' => 'transaction',
+				'queries' => $txQueries
+			]
+		);
 
-		$this->dataqueryservice->afterCommit(function() use ($extensions, $patch, $context, $id, $affectedPeers): void {
+		$this->dataqueryservice->afterCommit(
+			function() use ($extensions, $patch, $context, $id, $affectedPeers): void {
 			try {
-				foreach ($extensions as $ext) if ($ext->isApplicable($patch)) $ext->afterUpdate($patch, $context);
+				foreach ($extensions as $ext) if ($ext->isApplicable($patch)) $ext->afterUpdate(
+					$patch,
+					$context
+				);
 			} catch (\Throwable $e) {
 				error_log('Memora post-update observer failed: ' . $e::class);
 			} finally {
 				$this->publishChange('updated', (int)$id, $affectedPeers);
 			}
-		});
+		}
+		);
 		return $id;
 	}
 
 	public function deleteEntry(int|string $id): bool {
 		if (!ctype_digit((string)$id) || (int)$id <= 0) return false;
 		try {
-			return $this->withWriteTransaction([(int)$id], function() use ($id): bool {
+			return $this->withWriteTransaction(
+				[(int)$id],
+				function() use ($id): bool {
 				$entry = $this->getEntry($id, ['loadaccess' => true]);
 				if (!$entry || ($entry['access'] ?? 'none') !== 'edit' || !empty($entry['dellock'])) return false;
 				$affectedPeers = $this->readRelationPeerIds((int)$id);
-				return $this->withWriteTransaction($affectedPeers, function() use ($id, $affectedPeers): bool {
-					$result = $this->dataqueryservice->executeQuery([
-						'type' => 'delete', 'table' => Q::ENTRY, 'where' => Q::op('=', Q::field(Q::ENTRY, 'id'), (int)$id), 'limit' => 1
-					]);
+				return $this->withWriteTransaction(
+					$affectedPeers,
+					function() use ($id, $affectedPeers): bool {
+					$result = $this->dataqueryservice->executeQuery(
+						[
+							'type' => 'delete',
+							'table' => Q::ENTRY,
+							'where' => Q::op(
+								'=',
+								Q::field(
+									Q::ENTRY,
+									'id'
+								),
+								(int)$id
+							),
+							'limit' => 1
+						]
+					);
 					if (($result->affectedRows ?? 0) !== 1) return false;
-					$this->dataqueryservice->afterCommit(fn() => $this->publishChange('deleted', (int)$id, $affectedPeers));
+					$this->dataqueryservice->afterCommit(
+						fn() => $this->publishChange(
+							'deleted',
+							(int)$id,
+							$affectedPeers
+						)
+					);
 					return true;
-				});
-			});
+				}
+				);
+			}
+			);
 		} catch (\Throwable $e) {
 			return false;
 		}
 	}
 
-	/** Reads all peers through the relation owner's native query, before removal. */
+	/**
+	 * Reads all peers through the relation owner's native query, before removal.
+	 */
 	private function readRelationPeerIds(int $id): array {
 		$rows = $this->dataqueryservice->executeQuery(MemoraRelationService::buildRelationsQuery($id))->rows;
 		return array_map('intval', array_column($rows, 'peer_id'));
 	}
 
-	/** Uses the normalized pairs from UpdateAllocsUpdateExtension. */
+	/**
+	 * Uses the normalized pairs from UpdateAllocsUpdateExtension.
+	 */
 	private function affectedUpdatePeers(int $id, array $patch): array {
 		$ids = array_key_exists('replaceallocs', $patch) ? $this->readRelationPeerIds($id) : [];
 		foreach (['replaceallocs', 'addallocs'] as $key) {
@@ -591,7 +958,17 @@ class MemoraEntityDataService implements IMemoraEntryWriteService, IMemoraInvent
 	 */
 	private function publishChange(string $operation, int $id, array $peers): void {
 		try {
-			$ids = array_values(array_unique(array_filter(array_map('intval', $peers), static fn(int $peer): bool => $peer > 0 && $peer !== $id)));
+			$ids = array_values(
+				array_unique(
+					array_filter(
+						array_map(
+							'intval',
+							$peers
+						),
+						static fn(int $peer): bool => $peer > 0 && $peer !== $id
+					)
+				)
+			);
 			$this->events->fire(new MemoraEntryChangedEvent($operation, $id, $ids));
 		} catch (\Throwable $e) {
 			error_log('Memora entry change notification failed: ' . $operation . ' (' . $e::class . ')');

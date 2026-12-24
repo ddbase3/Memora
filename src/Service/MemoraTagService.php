@@ -11,7 +11,7 @@
  * Licensed under GPL-3.0
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/memora
  * https://github.com/ddbase3/Memora
  **********************************************************************/
 
@@ -39,8 +39,19 @@ class MemoraTagService extends AbstractMemoraTableService implements IEntityTagS
 		foreach ($tags as $tag) {
 			if (!is_string($tag) || $tag === '' || trim($tag) !== $tag) throw new \InvalidArgumentException('Invalid structural tag.');
 			if (isset($definitions[$tag])) continue;
-			$rows = $this->entitydataservice->getEntries(['tag' => [$tag], 'archive' => 'all', 'ignoreprofile' => true, 'limitcount' => 1]);
-			if (!$rows || !in_array($tag, $this->getEntryTags((int)$rows[0]['id']), true)) throw new \InvalidArgumentException('Unknown structural tag: ' . $tag);
+			$rows = $this->entitydataservice->getEntries(
+				[
+					'tag' => [$tag],
+					'archive' => 'all',
+					'ignoreprofile' => true,
+					'limitcount' => 1
+				]
+			);
+			if (!$rows || !in_array(
+				$tag,
+				$this->getEntryTags((int)$rows[0]['id']),
+				true
+			)) throw new \InvalidArgumentException('Unknown structural tag: ' . $tag);
 		}
 	}
 
@@ -83,9 +94,12 @@ class MemoraTagService extends AbstractMemoraTableService implements IEntityTagS
 	}
 
 	public function replaceEntryTags(int|string $entryId, array $tags): void {
-		$this->entitydataservice->updateEntry($entryId, [
-			'replacetags' => $this->normalizeStrings($tags)
-		]);
+		$this->entitydataservice->updateEntry(
+			$entryId,
+			[
+				'replacetags' => $this->normalizeStrings($tags)
+			]
+		);
 	}
 
 	public function getTags(?string $scope = null): array {

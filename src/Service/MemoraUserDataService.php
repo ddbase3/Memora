@@ -11,7 +11,7 @@
  * Licensed under GPL-3.0
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/memora
  * https://github.com/ddbase3/Memora
  **********************************************************************/
 
@@ -39,10 +39,12 @@ class MemoraUserDataService extends AbstractMemoraTableService implements IEntit
 		$rows = $this->fetchRows(
 			'base3system_sysentryuserdata',
 			['user_id', 'entry_id', 'name', 'value'],
-			$this->and([
-				$this->eq('base3system_sysentryuserdata', 'entry_id', $entryId),
-				$this->eq('base3system_sysentryuserdata', 'user_id', $userId)
-			]),
+			$this->and(
+				[
+					$this->eq('base3system_sysentryuserdata', 'entry_id', $entryId),
+					$this->eq('base3system_sysentryuserdata', 'user_id', $userId)
+				]
+			),
 			[['element' => $this->fld('base3system_sysentryuserdata', 'name'), 'direction' => 'ASC']]
 		);
 
@@ -56,7 +58,12 @@ class MemoraUserDataService extends AbstractMemoraTableService implements IEntit
 		return $result;
 	}
 
-	public function getUserDataValue(int|string $entryId, string $name, mixed $default = null, ?int $userId = null): mixed {
+	public function getUserDataValue(
+		int|string $entryId,
+		string $name,
+		mixed $default = null,
+		?int $userId = null
+	): mixed {
 		$name = trim($name);
 		if ($name === '') {
 			return $default;
@@ -68,7 +75,14 @@ class MemoraUserDataService extends AbstractMemoraTableService implements IEntit
 
 	public function setUserData(int|string $entryId, array $data, ?int $userId = null): void {
 		$id = $this->requireId($entryId, 'entry');
-		$this->entries->withWriteTransaction([$id], fn() => $this->setUserDataInTransaction($id, $data, $userId));
+		$this->entries->withWriteTransaction(
+			[$id],
+			fn() => $this->setUserDataInTransaction(
+				$id,
+				$data,
+				$userId
+			)
+		);
 	}
 
 	private function setUserDataInTransaction(int|string $entryId, array $data, ?int $userId = null): void {
@@ -96,12 +110,14 @@ class MemoraUserDataService extends AbstractMemoraTableService implements IEntit
 			$queries[] = [
 				'type' => 'insert',
 				'table' => 'base3system_sysentryuserdata',
-				'values' => [[
-					'user_id' => $userId,
-					'entry_id' => $entryId,
-					'name' => $name,
-					'value' => $encoded
-				]]
+				'values' => [
+					[
+						'user_id' => $userId,
+						'entry_id' => $entryId,
+						'name' => $name,
+						'value' => $encoded
+					]
+				]
 			];
 		}
 
@@ -110,7 +126,14 @@ class MemoraUserDataService extends AbstractMemoraTableService implements IEntit
 
 	public function removeUserData(int|string $entryId, array $names, ?int $userId = null): void {
 		$id = $this->requireId($entryId, 'entry');
-		$this->entries->withWriteTransaction([$id], fn() => $this->removeUserDataInTransaction($id, $names, $userId));
+		$this->entries->withWriteTransaction(
+			[$id],
+			fn() => $this->removeUserDataInTransaction(
+				$id,
+				$names,
+				$userId
+			)
+		);
 	}
 
 	private function removeUserDataInTransaction(int|string $entryId, array $names, ?int $userId = null): void {
@@ -122,24 +145,39 @@ class MemoraUserDataService extends AbstractMemoraTableService implements IEntit
 			return;
 		}
 
-		$this->deleteRows('base3system_sysentryuserdata', $this->and([
-			$this->eq('base3system_sysentryuserdata', 'entry_id', $entryId),
-			$this->eq('base3system_sysentryuserdata', 'user_id', $userId),
-			$this->in('base3system_sysentryuserdata', 'name', $names)
-		]));
+		$this->deleteRows(
+			'base3system_sysentryuserdata',
+			$this->and(
+				[
+					$this->eq('base3system_sysentryuserdata', 'entry_id', $entryId),
+					$this->eq('base3system_sysentryuserdata', 'user_id', $userId),
+					$this->in('base3system_sysentryuserdata', 'name', $names)
+				]
+			)
+		);
 	}
 
 	private function rowExists(int $entryId, int $userId, string $name): bool {
-		$row = $this->fetchRow('base3system_sysentryuserdata', ['entry_id'], $this->userDataWhere($entryId, $userId, $name));
+		$row = $this->fetchRow(
+			'base3system_sysentryuserdata',
+			['entry_id'],
+			$this->userDataWhere(
+				$entryId,
+				$userId,
+				$name
+			)
+		);
 		return $row !== null;
 	}
 
 	private function userDataWhere(int $entryId, int $userId, string $name): array {
-		return $this->and([
-			$this->eq('base3system_sysentryuserdata', 'entry_id', $entryId),
-			$this->eq('base3system_sysentryuserdata', 'user_id', $userId),
-			$this->eq('base3system_sysentryuserdata', 'name', $name)
-		]);
+		return $this->and(
+			[
+				$this->eq('base3system_sysentryuserdata', 'entry_id', $entryId),
+				$this->eq('base3system_sysentryuserdata', 'user_id', $userId),
+				$this->eq('base3system_sysentryuserdata', 'name', $name)
+			]
+		);
 	}
 
 	private function resolveUserId(?int $userId): int {

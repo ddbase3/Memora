@@ -1,5 +1,20 @@
 <?php declare(strict_types=1);
 
+/***********************************************************************
+ * This file is part of Memora for BASE3 Framework.
+ *
+ * Memora is a modular XRM/CRM backend and knowledge graph for BASE3.
+ * It provides structured entities, relations, metadata and tags.
+ * ResourceFoundation contracts govern its shared entity services.
+ *
+ * Developed by Daniel Dahme
+ * Licensed under GPL-3.0
+ * https://www.gnu.org/licenses/gpl-3.0.en.html
+ *
+ * https://base3.de/v/memora
+ * https://github.com/ddbase3/Memora
+ **********************************************************************/
+
 namespace Base3\Memora\Test\Service;
 
 use Base3\Memora\Api\IMemoraQueryService;
@@ -11,8 +26,14 @@ use RuntimeException;
 final class MemoraAccountServiceTest extends TestCase {
 
 	public function testAnonymizationUpdatesOneAccountAndIsIdempotent(): void {
-		$row = ['id' => 42, 'name' => 'demo', 'fullname' => 'Demo User',
-			'email' => 'demo@example.test', 'lang_id' => 1, 'mode' => 2];
+		$row = [
+			'id' => 42,
+			'name' => 'demo',
+			'fullname' => 'Demo User',
+			'email' => 'demo@example.test',
+			'lang_id' => 1,
+			'mode' => 2
+		];
 		$updates = 0;
 		$inTransaction = false;
 		$query = $this->createMock(IMemoraQueryService::class);
@@ -37,8 +58,14 @@ final class MemoraAccountServiceTest extends TestCase {
 					if ($names === ['id']) {
 						$condition = json_encode($request['where'], JSON_THROW_ON_ERROR);
 						if (str_contains($condition, '"password"')) {
-							return new QueryResult([], ($row['password'] ?? null) === str_repeat('!', 32)
-								? [['id' => 42]] : []);
+							return new QueryResult(
+								[],
+								($row['password'] ?? null) === str_repeat(
+									'!',
+									32
+								)
+								? [['id' => 42]] : []
+							);
 						}
 						return new QueryResult([], []);
 					}
@@ -48,7 +75,16 @@ final class MemoraAccountServiceTest extends TestCase {
 				self::assertSame(1, $request['limit']);
 				self::assertSame(42, $request['where']['params'][1]);
 				self::assertSame(str_repeat('!', 32), $request['set']['password']);
-				self::assertSame(['name', 'fullname', 'email', 'mode', 'password'], array_keys($request['set']));
+				self::assertSame(
+					[
+						'name',
+						'fullname',
+						'email',
+						'mode',
+						'password'
+					],
+					array_keys($request['set'])
+				);
 				$row = array_replace($row, $request['set']);
 				$updates++;
 				return new QueryResult([], [], affectedRows: 1);
@@ -69,15 +105,28 @@ final class MemoraAccountServiceTest extends TestCase {
 	public function testRetiredAccountWithUnverifiedPasswordIsNotSuccessful(): void {
 		$query = $this->createMock(IMemoraQueryService::class);
 		$query->expects(self::once())->method('runInTransaction')->willReturnCallback(static fn(callable $fn) => $fn());
-		$query->expects(self::exactly(2))->method('executeQuery')->willReturnCallback(static function(array $request): QueryResult {
+		$query->expects(self::exactly(2))->method('executeQuery')->willReturnCallback(
+			static function(array $request): QueryResult {
 			self::assertSame('select', $request['type']);
 			self::assertTrue($request['for_update']);
 			$names = array_column($request['fields'], 'alias');
 			self::assertNotContains('password', $names);
 			if ($names === ['id']) return new QueryResult([], []);
-			return new QueryResult([], [['id' => 42, 'name' => 'anon-42', 'fullname' => 'anon-42',
-				'email' => '', 'lang_id' => 1, 'mode' => 3]]);
-		});
+			return new QueryResult(
+				[],
+				[
+					[
+						'id' => 42,
+						'name' => 'anon-42',
+						'fullname' => 'anon-42',
+						'email' => '',
+						'lang_id' => 1,
+						'mode' => 3
+					]
+				]
+			);
+		}
+		);
 		$this->expectException(RuntimeException::class);
 		(new MemoraAccountService($query))->anonymize(42);
 	}
@@ -94,7 +143,19 @@ final class MemoraAccountServiceTest extends TestCase {
 		$query = $this->createMock(IMemoraQueryService::class);
 		$query->method('runInTransaction')->willReturnCallback(static fn(callable $fn) => $fn());
 		$query->method('executeQuery')->willReturnOnConsecutiveCalls(
-			new QueryResult([], [['id' => 42, 'name' => 'demo', 'fullname' => 'Demo', 'email' => '', 'lang_id' => 1, 'mode' => 1]]),
+			new QueryResult(
+				[],
+				[
+					[
+						'id' => 42,
+						'name' => 'demo',
+						'fullname' => 'Demo',
+						'email' => '',
+						'lang_id' => 1,
+						'mode' => 1
+					]
+				]
+			),
 			new QueryResult([], []),
 			new QueryResult([], [], affectedRows: 0)
 		);

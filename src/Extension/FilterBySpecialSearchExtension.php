@@ -1,5 +1,20 @@
 <?php declare(strict_types=1);
 
+/***********************************************************************
+ * This file is part of Memora for BASE3 Framework.
+ *
+ * Memora is a modular XRM/CRM backend and knowledge graph for BASE3.
+ * It provides structured entities, relations, metadata and tags.
+ * ResourceFoundation contracts govern its shared entity services.
+ *
+ * Developed by Daniel Dahme
+ * Licensed under GPL-3.0
+ * https://www.gnu.org/licenses/gpl-3.0.en.html
+ *
+ * https://base3.de/v/memora
+ * https://github.com/ddbase3/Memora
+ **********************************************************************/
+
 namespace Base3\Memora\Extension;
 
 use Base3\CoreFoundation\Api\ISortable;
@@ -10,7 +25,9 @@ use Base3\Memora\Search\SearchIndexWords;
 use Base3\Memora\Search\SearchQueryLanguage;
 use Base3\Memora\Query\EntryQueryExpression as Q;
 
-/** Extends the existing entry query, before ordering/limit and without replacing its ACL. */
+/**
+ * Extends the existing entry query, before ordering/limit and without replacing its ACL.
+ */
 final class FilterBySpecialSearchExtension implements IMemoraQueryExtension, ISortable {
 
 	public function __construct(
@@ -34,23 +51,83 @@ final class FilterBySpecialSearchExtension implements IMemoraQueryExtension, ISo
 		}
 		$userId = (int)($this->usermanager->getUser()?->id ?? 0);
 		$mode = $options['specialsearchmode'] ?? 'auto';
-		if (!in_array($mode, ['auto', 'phonetic'], true)) throw new \InvalidArgumentException('specialsearch.mode');
+		if (!in_array(
+			$mode,
+			[
+				'auto',
+				'phonetic'
+			],
+			true
+		)) throw new \InvalidArgumentException('specialsearch.mode');
 		foreach ($terms as $term) {
 			$matches = $mode === 'phonetic' ? [] : [
-				$this->inQuery($id, 'base3system_systag', 'entry_id', $this->contains('base3system_systag', 'tag', $term)),
-				$this->inQuery($this->field('base3system_sysentry', 'type_id'), 'base3system_systypedesc', 'type_id', $this->op('AND',
-					SearchQueryLanguage::condition('base3system_systypedesc', $userId),
-					$this->contains('base3system_systypedesc', 'name', $term)
-				)),
+				$this->inQuery(
+					$id,
+					'base3system_systag',
+					'entry_id',
+					$this->contains(
+						'base3system_systag',
+						'tag',
+						$term
+					)
+				),
+				$this->inQuery(
+					$this->field(
+						'base3system_sysentry',
+						'type_id'
+					),
+					'base3system_systypedesc',
+					'type_id',
+					$this->op(
+						'AND',
+						SearchQueryLanguage::condition('base3system_systypedesc', $userId),
+						$this->contains('base3system_systypedesc', 'name', $term)
+					)
+				),
 				$this->linkedTagMatch($term, $options),
-				$this->inQuery($id, 'base3system_systag', 'entry_id', Q::op('IN', Q::field('base3system_systag', 'tag'), Q::subquery('base3system_systagdesc', 'tag', Q::contains(Q::field('base3system_systagdesc', 'description'), $term))))
+				$this->inQuery(
+					$id,
+					'base3system_systag',
+					'entry_id',
+					Q::op(
+						'IN',
+						Q::field(
+							'base3system_systag',
+							'tag'
+						),
+						Q::subquery(
+							'base3system_systagdesc',
+							'tag',
+							Q::contains(
+								Q::field(
+									'base3system_systagdesc',
+									'description'
+								),
+								$term
+							)
+						)
+					)
+				)
 			];
 			$code = SearchIndexWords::queryCode($term);
 			if ($code !== '') {
-				$matches[] = $this->inQuery($id, 'base3system_syssearch', 'entry_id', $this->op('AND',
-					SearchQueryLanguage::condition('base3system_syssearch', $userId),
-					$this->op('LIKE', $this->field('base3system_syssearch', 'word'), '%' . $code)
-				));
+				$matches[] = $this->inQuery(
+					$id,
+					'base3system_syssearch',
+					'entry_id',
+					$this->op(
+						'AND',
+						SearchQueryLanguage::condition('base3system_syssearch', $userId),
+						$this->op(
+							'LIKE',
+							$this->field(
+								'base3system_syssearch',
+								'word'
+							),
+							'%' . $code
+						)
+					)
+				);
 			}
 			$query['where'][] = Q::combine('OR', $matches);
 		}
@@ -84,8 +161,26 @@ final class FilterBySpecialSearchExtension implements IMemoraQueryExtension, ISo
 			$tagQuery = $this->access->applyToQuery($tagQuery, []);
 		}
 		$tagQuery['where'] = $this->op('AND', ...$tagQuery['where']);
-		$peers = $this->op('IN', $this->field('base3system_sysallocview', 'peer_id'), ['type' => 'subquery', 'query' => $tagQuery]);
-		return $this->inQuery($this->field('base3system_sysentry', 'id'), 'base3system_sysallocview', 'entry_id', $peers);
+		$peers = $this->op(
+			'IN',
+			$this->field(
+				'base3system_sysallocview',
+				'peer_id'
+			),
+			[
+				'type' => 'subquery',
+				'query' => $tagQuery
+			]
+		);
+		return $this->inQuery(
+			$this->field(
+				'base3system_sysentry',
+				'id'
+			),
+			'base3system_sysallocview',
+			'entry_id',
+			$peers
+		);
 	}
 
 	private function field(string $table, string $field, ?string $variant = null): array {
@@ -99,23 +194,44 @@ final class FilterBySpecialSearchExtension implements IMemoraQueryExtension, ISo
 	}
 
 	private function inQuery(array $field, string $table, string $selected, array $where): array {
-		return $this->op('IN', $field, ['type' => 'subquery', 'query' => [
-			'type' => 'select', 'table' => $table,
-			'fields' => [['element' => $this->field($table, $selected)]],
-			'where' => $where
-		]]);
+		return $this->op(
+			'IN',
+			$field,
+			[
+				'type' => 'subquery',
+				'query' => [
+					'type' => 'select',
+					'table' => $table,
+					'fields' => [['element' => $this->field($table, $selected)]],
+					'where' => $where
+				]
+			]
+		);
 	}
 
 	private function contains(string $table, string $field, string $term): array {
 		// Numeric CHAR arguments keep user input out of SQL syntax. Cast both
 		// operands to the same character set and its default collation; otherwise
 		// LOCATE can reject an implicit column collation different from the literal.
-		$literal = $this->asUtf8Text([
-			'type' => 'fn', 'function' => 'CHAR', 'params' => array_values(unpack('C*', $term))
-		]);
-		return $this->op('>', ['type' => 'fn', 'function' => 'LOCATE', 'params' => [
-			$literal, $this->asUtf8Text($this->field($table, $field, 'required'))
-		]], 0);
+		$literal = $this->asUtf8Text(
+			[
+				'type' => 'fn',
+				'function' => 'CHAR',
+				'params' => array_values(unpack('C*', $term))
+			]
+		);
+		return $this->op(
+			'>',
+			[
+				'type' => 'fn',
+				'function' => 'LOCATE',
+				'params' => [
+					$literal,
+					$this->asUtf8Text($this->field($table, $field, 'required'))
+				]
+			],
+			0
+		);
 	}
 
 	private function asUtf8Text(array $element): array {

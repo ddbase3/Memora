@@ -11,7 +11,7 @@
  * Licensed under GPL-3.0
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/memora
  * https://github.com/ddbase3/Memora
  **********************************************************************/
 
@@ -49,13 +49,17 @@ class MemoraProfileService extends AbstractMemoraTableService implements IEntity
 			return $this->cachedActiveProfile;
 		}
 
-		$where = $this->and([
-			$this->eq('base3system_sysprofile', 'user_id', $userId),
-			$this->or([
-				$this->eq('base3system_sysprofile', 'active', 1),
-				$this->eq('base3system_sysprofile', 'standard', 1)
-			])
-		]);
+		$where = $this->and(
+			[
+				$this->eq('base3system_sysprofile', 'user_id', $userId),
+				$this->or(
+					[
+						$this->eq('base3system_sysprofile', 'active', 1),
+						$this->eq('base3system_sysprofile', 'standard', 1)
+					]
+				)
+			]
+		);
 
 		$this->cachedActiveProfile = $this->fetchRow(
 			'base3system_sysprofile',
@@ -160,24 +164,28 @@ class MemoraProfileService extends AbstractMemoraTableService implements IEntity
 			throw new \InvalidArgumentException('setActiveProfile requires valid user and profile ids.');
 		}
 
-		$this->transaction([
+		$this->transaction(
 			[
-				'type' => 'update',
-				'table' => 'base3system_sysprofile',
-				'set' => ['active' => 0],
-				'where' => $this->eq('base3system_sysprofile', 'user_id', $userId)
-			],
-			[
-				'type' => 'update',
-				'table' => 'base3system_sysprofile',
-				'set' => ['active' => 1],
-				'where' => $this->and([
-					$this->eq('base3system_sysprofile', 'id', $profileId),
-					$this->eq('base3system_sysprofile', 'user_id', $userId)
-				]),
-				'limit' => 1
+				[
+					'type' => 'update',
+					'table' => 'base3system_sysprofile',
+					'set' => ['active' => 0],
+					'where' => $this->eq('base3system_sysprofile', 'user_id', $userId)
+				],
+				[
+					'type' => 'update',
+					'table' => 'base3system_sysprofile',
+					'set' => ['active' => 1],
+					'where' => $this->and(
+						[
+							$this->eq('base3system_sysprofile', 'id', $profileId),
+							$this->eq('base3system_sysprofile', 'user_id', $userId)
+						]
+					),
+					'limit' => 1
+				]
 			]
-		]);
+		);
 
 		$this->clearCache();
 	}

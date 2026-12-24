@@ -11,7 +11,7 @@
  * Licensed under GPL-3.0
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/memora
  * https://github.com/ddbase3/Memora
  **********************************************************************/
 
@@ -28,7 +28,24 @@ class FilterByTypeExtension implements IMemoraQueryExtension, ISortable {
 	public function applyToQuery(array $query, array $options): array {
 		$table = 'base3system_systype';
 		$values = array_map('strval', array_values((array)$options['type']));
-		$query['where'][] = Q::op('IN', Q::field(Q::ENTRY, 'type_id'), Q::subquery($table, 'id', Q::textIn(Q::field($table, 'alias'), $values)));
+		$query['where'][] = Q::op(
+			'IN',
+			Q::field(
+				Q::ENTRY,
+				'type_id'
+			),
+			Q::subquery(
+				$table,
+				'id',
+				Q::textIn(
+					Q::field(
+						$table,
+						'alias'
+					),
+					$values
+				)
+			)
+		);
 		return $query;
 	}
 

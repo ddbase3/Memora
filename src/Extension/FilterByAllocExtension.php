@@ -11,7 +11,7 @@
  * Licensed under GPL-3.0
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/memora
  * https://github.com/ddbase3/Memora
  **********************************************************************/
 
@@ -30,11 +30,34 @@ class FilterByAllocExtension implements IMemoraQueryExtension, ISortable {
 	public function applyToQuery(array $query, array $options): array {
 		$table = 'base3system_sysallocview';
 		foreach ((array)($options['alloc'] ?? []) as $id) {
-			$query['where'][] = Q::entryIn($table, 'entry_id', Q::op('=', Q::field($table, 'peer_id'), (int)$id));
+			$query['where'][] = Q::entryIn(
+				$table,
+				'entry_id',
+				Q::op(
+					'=',
+					Q::field(
+						$table,
+						'peer_id'
+					),
+					(int)$id
+				)
+			);
 		}
 		foreach (['inalloc' => false, 'excludealloc' => true] as $key => $negate) {
 			$ids = array_values(array_map('intval', (array)($options[$key] ?? [])));
-			if ($ids !== []) $query['where'][] = Q::entryIn($table, 'entry_id', Q::op('IN', Q::field($table, 'peer_id'), ...$ids), $negate);
+			if ($ids !== []) $query['where'][] = Q::entryIn(
+				$table,
+				'entry_id',
+				Q::op(
+					'IN',
+					Q::field(
+						$table,
+						'peer_id'
+					),
+					...$ids
+				),
+				$negate
+			);
 		}
 		return $query;
 	}

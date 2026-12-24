@@ -1,15 +1,41 @@
 <?php declare(strict_types=1);
 
+/***********************************************************************
+ * This file is part of Memora for BASE3 Framework.
+ *
+ * Memora is a modular XRM/CRM backend and knowledge graph for BASE3.
+ * It provides structured entities, relations, metadata and tags.
+ * ResourceFoundation contracts govern its shared entity services.
+ *
+ * Developed by Daniel Dahme
+ * Licensed under GPL-3.0
+ * https://www.gnu.org/licenses/gpl-3.0.en.html
+ *
+ * https://base3.de/v/memora
+ * https://github.com/ddbase3/Memora
+ **********************************************************************/
+
 namespace Base3\Memora\Api;
 
-/** Authorized, combined native structure administration; no independent storage or ACL. */
+/**
+ * Authorized, combined native structure administration; no independent storage or ACL.
+ */
 interface IMemoraStructureAdministrationService {
 
 	public const MUTATIONS = [
-		'scope_create', 'scope_update', 'scope_delete',
-		'module_create', 'module_update', 'module_delete',
-		'system_tag_create', 'system_tag_update', 'system_tag_delete',
-		'type_create', 'type_update', 'type_describe', 'type_delete'
+		'scope_create',
+		'scope_update',
+		'scope_delete',
+		'module_create',
+		'module_update',
+		'module_delete',
+		'system_tag_create',
+		'system_tag_update',
+		'system_tag_delete',
+		'type_create',
+		'type_update',
+		'type_describe',
+		'type_delete'
 	];
 
 	/**

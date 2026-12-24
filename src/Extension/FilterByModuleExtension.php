@@ -11,7 +11,7 @@
  * Licensed under GPL-3.0
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/memora
  * https://github.com/ddbase3/Memora
  **********************************************************************/
 
@@ -101,38 +101,40 @@ class FilterByModuleExtension implements IMemoraQueryExtension, ISortable {
 			];
 		}
 
-		$result = $this->dataqueryservice->executeQuery([
-			'type' => 'select',
-			'table' => 'base3system_sysmodule',
-			'fields' => [
-				[
-					'element' => [
-						'type' => 'fld',
-						'table' => 'base3system_sysmodule',
-						'field' => 'module'
+		$result = $this->dataqueryservice->executeQuery(
+			[
+				'type' => 'select',
+				'table' => 'base3system_sysmodule',
+				'fields' => [
+					[
+						'element' => [
+							'type' => 'fld',
+							'table' => 'base3system_sysmodule',
+							'field' => 'module'
+						],
+						'alias' => 'module'
 					],
-					'alias' => 'module'
+					[
+						'element' => [
+							'type' => 'fld',
+							'table' => 'base3system_sysmodule',
+							'field' => 'type_id'
+						],
+						'alias' => 'type_id'
+					],
+					[
+						'element' => [
+							'type' => 'fld',
+							'table' => 'base3system_sysmoduletag',
+							'field' => 'tag',
+							'variant' => 'optional'
+						],
+						'alias' => 'tag'
+					]
 				],
-				[
-					'element' => [
-						'type' => 'fld',
-						'table' => 'base3system_sysmodule',
-						'field' => 'type_id'
-					],
-					'alias' => 'type_id'
-				],
-				[
-					'element' => [
-						'type' => 'fld',
-						'table' => 'base3system_sysmoduletag',
-						'field' => 'tag',
-						'variant' => 'optional'
-					],
-					'alias' => 'tag'
-				]
-			],
-			'where' => Q::textIn(Q::field('base3system_sysmodule', 'module'), $modules)
-		]);
+				'where' => Q::textIn(Q::field('base3system_sysmodule', 'module'), $modules)
+			]
+		);
 
 		foreach (($result->rows ?? []) as $row) {
 			$module = (string)($row['module'] ?? '');

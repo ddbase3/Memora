@@ -11,7 +11,7 @@
  * Licensed under GPL-3.0
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/memora
  * https://github.com/ddbase3/Memora
  **********************************************************************/
 
@@ -53,7 +53,12 @@ class UpdateTagsUpdateExtension implements IMemoraUpdateExtension, ISortable {
 		if (array_key_exists('removetags', $patch)) {
 			$patch['removetags'] = $this->normalizeTags($patch['removetags'], 'removetags');
 		}
-		if (!empty($patch['existing_tags_only'])) $this->tagCatalog->requireKnownSystemTags(array_merge($patch['replacetags'] ?? [], $patch['addtags'] ?? []));
+		if (!empty($patch['existing_tags_only'])) $this->tagCatalog->requireKnownSystemTags(
+			array_merge(
+				$patch['replacetags'] ?? [],
+				$patch['addtags'] ?? []
+			)
+		);
 	}
 
 	public function update(array $patch, array &$context): void {
@@ -72,7 +77,11 @@ class UpdateTagsUpdateExtension implements IMemoraUpdateExtension, ISortable {
 					'type' => 'op',
 					'operator' => '=',
 					'params' => [
-						[ 'type' => 'fld', 'table' => 'base3system_systag', 'field' => 'entry_id' ],
+						[
+							'type' => 'fld',
+							'table' => 'base3system_systag',
+							'field' => 'entry_id'
+						],
 						$entryId
 					]
 				]
@@ -113,7 +122,11 @@ class UpdateTagsUpdateExtension implements IMemoraUpdateExtension, ISortable {
 							'type' => 'op',
 							'operator' => '=',
 							'params' => [
-								[ 'type' => 'fld', 'table' => 'base3system_systag', 'field' => 'entry_id' ],
+								[
+									'type' => 'fld',
+									'table' => 'base3system_systag',
+									'field' => 'entry_id'
+								],
 								$entryId
 							]
 						],
@@ -185,21 +198,23 @@ class UpdateTagsUpdateExtension implements IMemoraUpdateExtension, ISortable {
 			return [];
 		}
 
-		$result = $this->dataqueryservice->executeQuery([
-			'type' => 'select',
-			'table' => 'base3system_systagdesc',
-			'fields' => [
-				[
-					'element' => [
-						'type' => 'fld',
-						'table' => 'base3system_systagdesc',
-						'field' => 'tag'
-					],
-					'alias' => 'tag'
-				]
-			],
-			'where' => Q::textIn(Q::field('base3system_systagdesc', 'tag'), $tags)
-		]);
+		$result = $this->dataqueryservice->executeQuery(
+			[
+				'type' => 'select',
+				'table' => 'base3system_systagdesc',
+				'fields' => [
+					[
+						'element' => [
+							'type' => 'fld',
+							'table' => 'base3system_systagdesc',
+							'field' => 'tag'
+						],
+						'alias' => 'tag'
+					]
+				],
+				'where' => Q::textIn(Q::field('base3system_systagdesc', 'tag'), $tags)
+			]
+		);
 
 		$existing = [];
 		foreach (($result->rows ?? []) as $row) {

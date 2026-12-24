@@ -11,7 +11,7 @@
  * Licensed under GPL-3.0
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/memora
  * https://github.com/ddbase3/Memora
  **********************************************************************/
 
@@ -23,14 +23,20 @@ use Base3\Memora\Query\EntryQueryExpression as Q;
 
 class MemoraStructureService extends AbstractMemoraTableService implements IMemoraStructureService {
 
-	/** Shared native type-definition locks precede entry locks. Exclusive locks precede catalogue mutations. */
+	/**
+	 * Shared native type-definition locks precede entry locks. Exclusive locks precede catalogue mutations.
+	 */
 	private function lockDefinitions(bool $exclusive): void {
 		$table = 'base3system_systype';
-		$this->execute([
-			'type' => 'select', 'table' => $table, 'fields' => $this->fields($table, ['id']),
-			'order_by' => [['element' => $this->fld($table, 'id'), 'direction' => 'ASC']],
-			$exclusive ? 'for_update' : 'for_share' => true
-		]);
+		$this->execute(
+			[
+				'type' => 'select',
+				'table' => $table,
+				'fields' => $this->fields($table, ['id']),
+				'order_by' => [['element' => $this->fld($table, 'id'), 'direction' => 'ASC']],
+				$exclusive ? 'for_update' : 'for_share' => true
+			]
+		);
 	}
 
 	public function lockDefinitionsForEntryWrite(): void {
@@ -38,10 +44,12 @@ class MemoraStructureService extends AbstractMemoraTableService implements IMemo
 	}
 
 	public function withCatalogueWrite(callable $operation): mixed {
-		return $this->dataqueryservice->runInTransaction(function() use ($operation): mixed {
+		return $this->dataqueryservice->runInTransaction(
+			function() use ($operation): mixed {
 			$this->lockDefinitions(true);
 			return $operation();
-		});
+		}
+		);
 	}
 
 
@@ -62,7 +70,20 @@ class MemoraStructureService extends AbstractMemoraTableService implements IMemo
 		if (is_string($type) && !ctype_digit($type)) {
 			$type = trim($type);
 			if ($type === '') return null;
-			return $this->fetchRow('base3system_systype', ['id', 'alias', 'dbtable', 'primary'], $this->eq('base3system_systype', 'alias', $type));
+			return $this->fetchRow(
+				'base3system_systype',
+				[
+					'id',
+					'alias',
+					'dbtable',
+					'primary'
+				],
+				$this->eq(
+					'base3system_systype',
+					'alias',
+					$type
+				)
+			);
 		}
 
 		$typeId = $this->normalizeId($type);
@@ -70,11 +91,25 @@ class MemoraStructureService extends AbstractMemoraTableService implements IMemo
 			return null;
 		}
 
-		return $this->fetchRow('base3system_systype', ['id', 'alias', 'dbtable', 'primary'], $this->eq('base3system_systype', 'id', $typeId));
+		return $this->fetchRow(
+			'base3system_systype',
+			[
+				'id',
+				'alias',
+				'dbtable',
+				'primary'
+			],
+			$this->eq(
+				'base3system_systype',
+				'id',
+				$typeId
+			)
+		);
 	}
 
 	public function createType(array $type): int|string {
-		return $this->withCatalogueWrite(function() use ($type): int|string {
+		return $this->withCatalogueWrite(
+			function() use ($type): int|string {
 			$alias = $this->requireString((string)($type['alias'] ?? ''), 'type alias');
 			$dbtable = $this->requireString((string)($type['dbtable'] ?? ''), 'type dbtable');
 			$primary = $this->requireString((string)($type['primary'] ?? ''), 'type primary');
@@ -96,11 +131,13 @@ class MemoraStructureService extends AbstractMemoraTableService implements IMemo
 
 			$existing = $this->getType($alias);
 			return $existing['id'] ?? 0;
-		});
+		}
+		);
 	}
 
 	public function updateType(int|string $typeId, array $patch): void {
-		$this->withCatalogueWrite(function() use ($typeId, $patch): void {
+		$this->withCatalogueWrite(
+			function() use ($typeId, $patch): void {
 			$typeId = $this->requireId($typeId, 'type');
 			$set = [];
 
@@ -110,8 +147,18 @@ class MemoraStructureService extends AbstractMemoraTableService implements IMemo
 				}
 			}
 
-			$this->updateRows('base3system_systype', $set, $this->eq('base3system_systype', 'id', $typeId), 1);
-		});
+			$this->updateRows(
+				'base3system_systype',
+				$set,
+				$this->eq(
+					'base3system_systype',
+					'id',
+					$typeId
+				),
+				1
+			);
+		}
+		);
 	}
 
 	public function getModules(): array {
@@ -135,25 +182,32 @@ class MemoraStructureService extends AbstractMemoraTableService implements IMemo
 	}
 
 	public function createModule(array $module): string {
-		return $this->withCatalogueWrite(function() use ($module): string {
+		return $this->withCatalogueWrite(
+			function() use ($module): string {
 			$name = $this->requireString((string)($module['module'] ?? ''), 'module');
 			$typeId = $this->requireId($module['type_id'] ?? null, 'type');
 
-			$this->insertRow('base3system_sysmodule', [
-				'module' => $name,
-				'type_id' => $typeId,
-				'single' => !empty($module['single']) ? 1 : 0,
-				'description' => (string)($module['description'] ?? ''),
-				'created' => $this->now(),
-				'changed' => $this->now()
-			], true);
+			$this->insertRow(
+				'base3system_sysmodule',
+				[
+					'module' => $name,
+					'type_id' => $typeId,
+					'single' => !empty($module['single']) ? 1 : 0,
+					'description' => (string)($module['description'] ?? ''),
+					'created' => $this->now(),
+					'changed' => $this->now()
+				],
+				true
+			);
 
 			return $name;
-		});
+		}
+		);
 	}
 
 	public function updateModule(string $module, array $patch): void {
-		$this->withCatalogueWrite(function() use ($module, $patch): void {
+		$this->withCatalogueWrite(
+			function() use ($module, $patch): void {
 			$module = $this->requireString($module, 'module');
 			$set = [];
 
@@ -170,8 +224,18 @@ class MemoraStructureService extends AbstractMemoraTableService implements IMemo
 				$set['changed'] = $this->now();
 			}
 
-			$this->updateRows('base3system_sysmodule', $set, $this->eq('base3system_sysmodule', 'module', $module), 1);
-		});
+			$this->updateRows(
+				'base3system_sysmodule',
+				$set,
+				$this->eq(
+					'base3system_sysmodule',
+					'module',
+					$module
+				),
+				1
+			);
+		}
+		);
 	}
 
 	public function getScopes(): array {
@@ -195,18 +259,24 @@ class MemoraStructureService extends AbstractMemoraTableService implements IMemo
 	}
 
 	public function createScope(array $scope): string {
-		return $this->withCatalogueWrite(function() use ($scope): string {
+		return $this->withCatalogueWrite(
+			function() use ($scope): string {
 			$name = $this->requireString((string)($scope['scope'] ?? ''), 'scope');
 
-			$this->insertRow('base3system_sysscope', [
-				'scope' => $name,
-				'description' => (string)($scope['description'] ?? ''),
-				'created' => $this->now(),
-				'changed' => $this->now()
-			], true);
+			$this->insertRow(
+				'base3system_sysscope',
+				[
+					'scope' => $name,
+					'description' => (string)($scope['description'] ?? ''),
+					'created' => $this->now(),
+					'changed' => $this->now()
+				],
+				true
+			);
 
 			return $name;
-		});
+		}
+		);
 	}
 
 	public function getScopeModules(?string $scope = null): array {
@@ -246,21 +316,48 @@ class MemoraStructureService extends AbstractMemoraTableService implements IMemo
 	}
 
 	public function assignModuleToScope(string $module, string $scope): void {
-		$this->withCatalogueWrite(function() use ($module, $scope): void {
-			$this->insertRow('base3system_sysscopemodule', [
-				'module' => $this->requireString($module, 'module'),
-				'scope' => $this->requireString($scope, 'scope')
-			], true);
-		});
+		$this->withCatalogueWrite(
+			function() use ($module, $scope): void {
+			$this->insertRow(
+				'base3system_sysscopemodule',
+				[
+					'module' => $this->requireString($module, 'module'),
+					'scope' => $this->requireString($scope, 'scope')
+				],
+				true
+			);
+		}
+		);
 	}
 
 	public function removeModuleFromScope(string $module, string $scope): void {
-		$this->withCatalogueWrite(function() use ($module, $scope): void {
-			$this->deleteRows('base3system_sysscopemodule', $this->and([
-				$this->eq('base3system_sysscopemodule', 'module', $this->requireString($module, 'module')),
-				$this->eq('base3system_sysscopemodule', 'scope', $this->requireString($scope, 'scope'))
-			]));
-		});
+		$this->withCatalogueWrite(
+			function() use ($module, $scope): void {
+			$this->deleteRows(
+				'base3system_sysscopemodule',
+				$this->and(
+					[
+						$this->eq(
+							'base3system_sysscopemodule',
+							'module',
+							$this->requireString(
+								$module,
+								'module'
+							)
+						),
+						$this->eq(
+							'base3system_sysscopemodule',
+							'scope',
+							$this->requireString(
+								$scope,
+								'scope'
+							)
+						)
+					]
+				)
+			);
+		}
+		);
 	}
 
 	public function getTagScopeAssignments(): array {
@@ -269,10 +366,18 @@ class MemoraStructureService extends AbstractMemoraTableService implements IMemo
 
 	public function getSystemTagDefinitions(): array {
 		$definitions = [];
-		$empty = static fn(string $tag): array => ['tag' => $tag, 'description' => null, 'modules' => [], 'scopes' => []];
+		$empty = static fn(string $tag): array => [
+			'tag' => $tag,
+			'description' => null,
+			'modules' => [],
+			'scopes' => []
+		];
 		foreach ($this->getTags() as $row) {
 			$tag = (string)$row['tag'];
-			$definitions[$tag] = array_replace($empty($tag), ['description' => (string)($row['description'] ?? '')]);
+			$definitions[$tag] = array_replace(
+				$empty($tag),
+				['description' => (string)($row['description'] ?? '')]
+			);
 		}
 		foreach ($this->getModuleTags() as $row) {
 			$tag = (string)$row['tag'];
@@ -339,9 +444,18 @@ class MemoraStructureService extends AbstractMemoraTableService implements IMemo
 	}
 
 	public function describeTag(string $tag, string $description): void {
-		$this->withCatalogueWrite(function() use ($tag, $description): void {
+		$this->withCatalogueWrite(
+			function() use ($tag, $description): void {
 			$tag = $this->requireString($tag, 'tag');
-			$existing = $this->fetchRow('base3system_systagdesc', ['tag'], $this->eq('base3system_systagdesc', 'tag', $tag));
+			$existing = $this->fetchRow(
+				'base3system_systagdesc',
+				['tag'],
+				$this->eq(
+					'base3system_systagdesc',
+					'tag',
+					$tag
+				)
+			);
 
 			if ($existing) {
 				$this->updateRows(
@@ -353,116 +467,344 @@ class MemoraStructureService extends AbstractMemoraTableService implements IMemo
 				return;
 			}
 
-			$this->insertRow('base3system_systagdesc', [
-				'tag' => $tag,
-				'description' => $description,
-				'created' => $this->now(),
-				'changed' => $this->now()
-			], true);
-		});
+			$this->insertRow(
+				'base3system_systagdesc',
+				[
+					'tag' => $tag,
+					'description' => $description,
+					'created' => $this->now(),
+					'changed' => $this->now()
+				],
+				true
+			);
+		}
+		);
 	}
 
 	public function assignTagToScope(string $tag, string $scope): void {
-		$this->withCatalogueWrite(function() use ($tag, $scope): void {
-			$this->insertRow('base3system_systagscope', [
-				'tag' => $this->requireString($tag, 'tag'),
-				'scope' => $this->requireString($scope, 'scope')
-			], true);
-		});
+		$this->withCatalogueWrite(
+			function() use ($tag, $scope): void {
+			$this->insertRow(
+				'base3system_systagscope',
+				[
+					'tag' => $this->requireString($tag, 'tag'),
+					'scope' => $this->requireString($scope, 'scope')
+				],
+				true
+			);
+		}
+		);
 	}
 
 	public function removeTagFromScope(string $tag, string $scope): void {
-		$this->withCatalogueWrite(function() use ($tag, $scope): void {
-			$this->deleteRows('base3system_systagscope', $this->and([
-				$this->eq('base3system_systagscope', 'tag', $this->requireString($tag, 'tag')),
-				$this->eq('base3system_systagscope', 'scope', $this->requireString($scope, 'scope'))
-			]));
-		});
+		$this->withCatalogueWrite(
+			function() use ($tag, $scope): void {
+			$this->deleteRows(
+				'base3system_systagscope',
+				$this->and(
+					[
+						$this->eq(
+							'base3system_systagscope',
+							'tag',
+							$this->requireString(
+								$tag,
+								'tag'
+							)
+						),
+						$this->eq(
+							'base3system_systagscope',
+							'scope',
+							$this->requireString(
+								$scope,
+								'scope'
+							)
+						)
+					]
+				)
+			);
+		}
+		);
 	}
 
 	public function assignTagToModule(string $tag, string $module): void {
-		$this->withCatalogueWrite(function() use ($tag, $module): void {
-			$this->insertRow('base3system_sysmoduletag', [
-				'tag' => $this->requireString($tag, 'tag'),
-				'module' => $this->requireString($module, 'module')
-			], true);
-		});
+		$this->withCatalogueWrite(
+			function() use ($tag, $module): void {
+			$this->insertRow(
+				'base3system_sysmoduletag',
+				[
+					'tag' => $this->requireString($tag, 'tag'),
+					'module' => $this->requireString($module, 'module')
+				],
+				true
+			);
+		}
+		);
 	}
 
 	public function removeTagFromModule(string $tag, string $module): void {
-		$this->withCatalogueWrite(function() use ($tag, $module): void {
-			$this->deleteRows('base3system_sysmoduletag', $this->and([
-				$this->eq('base3system_sysmoduletag', 'tag', $this->requireString($tag, 'tag')),
-				$this->eq('base3system_sysmoduletag', 'module', $this->requireString($module, 'module'))
-			]));
-		});
+		$this->withCatalogueWrite(
+			function() use ($tag, $module): void {
+			$this->deleteRows(
+				'base3system_sysmoduletag',
+				$this->and(
+					[
+						$this->eq(
+							'base3system_sysmoduletag',
+							'tag',
+							$this->requireString(
+								$tag,
+								'tag'
+							)
+						),
+						$this->eq(
+							'base3system_sysmoduletag',
+							'module',
+							$this->requireString(
+								$module,
+								'module'
+							)
+						)
+					]
+				)
+			);
+		}
+		);
 	}
 
 	public function updateScopeDescription(string $scope, string $description): void {
-		$this->withCatalogueWrite(function() use ($scope, $description): void {
+		$this->withCatalogueWrite(
+			function() use ($scope, $description): void {
 			$row = $this->getScope($scope);
 			if (!$row || $row['scope'] !== $scope) throw new \InvalidArgumentException('Unknown exact scope.');
-			$this->updateRows('base3system_sysscope', ['description' => $description, 'changed' => $this->now()], $this->eq('base3system_sysscope', 'scope', $scope), 1);
-		});
+			$this->updateRows(
+				'base3system_sysscope',
+				[
+					'description' => $description,
+					'changed' => $this->now()
+				],
+				$this->eq(
+					'base3system_sysscope',
+					'scope',
+					$scope
+				),
+				1
+			);
+		}
+		);
 	}
 
 	public function deleteScopeDefinition(string $scope): void {
-		$this->withCatalogueWrite(function() use ($scope): void {
+		$this->withCatalogueWrite(
+			function() use ($scope): void {
 			$row = $this->getScope($scope);
 			if (!$row || $row['scope'] !== $scope) throw new \InvalidArgumentException('Unknown exact scope.');
-			foreach ($this->getScopeModules($scope) as $assignment) $this->removeModuleFromScope($assignment['module'], $scope);
-			foreach ($this->getTagScopeAssignments() as $assignment) if ($assignment['scope'] === $scope) $this->removeTagFromScope($assignment['tag'], $scope);
-			$this->deleteRows('base3system_sysscope', $this->eq('base3system_sysscope', 'scope', $scope), 1);
-		});
+			foreach ($this->getScopeModules($scope) as $assignment) $this->removeModuleFromScope(
+				$assignment['module'],
+				$scope
+			);
+			foreach ($this->getTagScopeAssignments() as $assignment) if ($assignment['scope'] === $scope) $this->removeTagFromScope(
+				$assignment['tag'],
+				$scope
+			);
+			$this->deleteRows(
+				'base3system_sysscope',
+				$this->eq(
+					'base3system_sysscope',
+					'scope',
+					$scope
+				),
+				1
+			);
+		}
+		);
 	}
 
 	public function deleteModuleDefinition(string $module): void {
-		$this->withCatalogueWrite(function() use ($module): void {
+		$this->withCatalogueWrite(
+			function() use ($module): void {
 			$row = $this->getModule($module);
 			if (!$row || $row['module'] !== $module) throw new \InvalidArgumentException('Unknown exact module.');
-			foreach ($this->getModuleTags($module) as $assignment) $this->removeTagFromModule($assignment['tag'], $module);
-			foreach ($this->getModuleScopes($module) as $assignment) $this->removeModuleFromScope($module, $assignment['scope']);
-			$this->deleteRows('base3system_sysmodule', $this->eq('base3system_sysmodule', 'module', $module), 1);
-		});
+			foreach ($this->getModuleTags($module) as $assignment) $this->removeTagFromModule(
+				$assignment['tag'],
+				$module
+			);
+			foreach ($this->getModuleScopes($module) as $assignment) $this->removeModuleFromScope(
+				$module,
+				$assignment['scope']
+			);
+			$this->deleteRows(
+				'base3system_sysmodule',
+				$this->eq(
+					'base3system_sysmodule',
+					'module',
+					$module
+				),
+				1
+			);
+		}
+		);
 	}
 
 	public function deleteUnusedSystemTag(string $tag): void {
-		$this->withCatalogueWrite(function() use ($tag): void {
+		$this->withCatalogueWrite(
+			function() use ($tag): void {
 			$definition = $this->getSystemTagDefinitions()[$tag] ?? null;
 			if (!$definition) throw new \InvalidArgumentException('Unknown exact structural tag.');
-			if ($definition['modules'] || $this->fetchRow('base3system_systag', ['entry_id'], $this->eq('base3system_systag', 'tag', $tag))) throw new \DomainException('System tag still in use.');
+			if ($definition['modules'] || $this->fetchRow(
+				'base3system_systag',
+				['entry_id'],
+				$this->eq(
+					'base3system_systag',
+					'tag',
+					$tag
+				)
+			)) throw new \DomainException('System tag still in use.');
 			foreach ($definition['scopes'] as $scope) $this->removeTagFromScope($tag, $scope);
-			$this->deleteRows('base3system_systagdesc', $this->eq('base3system_systagdesc', 'tag', $tag), 1);
-		});
+			$this->deleteRows(
+				'base3system_systagdesc',
+				$this->eq(
+					'base3system_systagdesc',
+					'tag',
+					$tag
+				),
+				1
+			);
+		}
+		);
 	}
 
 	public function deleteUnusedType(int $typeId): void {
-		$this->withCatalogueWrite(function() use ($typeId): void {
+		$this->withCatalogueWrite(
+			function() use ($typeId): void {
 			if ($typeId <= 1 || !$this->getType($typeId)) throw new \InvalidArgumentException('Unknown or reserved native content type.');
-			if ($this->fetchRow(Q::ENTRY, ['id'], $this->eq(Q::ENTRY, 'type_id', $typeId)) || $this->fetchRow('base3system_sysmodule', ['module'], $this->eq('base3system_sysmodule', 'type_id', $typeId))) throw new \DomainException('Native type still in use.');
-			$this->deleteRows('base3system_systypedesc', $this->eq('base3system_systypedesc', 'type_id', $typeId));
+			if ($this->fetchRow(
+				Q::ENTRY,
+				['id'],
+				$this->eq(
+					Q::ENTRY,
+					'type_id',
+					$typeId
+				)
+			) || $this->fetchRow(
+				'base3system_sysmodule',
+				['module'],
+				$this->eq(
+					'base3system_sysmodule',
+					'type_id',
+					$typeId
+				)
+			)) throw new \DomainException('Native type still in use.');
+			$this->deleteRows(
+				'base3system_systypedesc',
+				$this->eq(
+					'base3system_systypedesc',
+					'type_id',
+					$typeId
+				)
+			);
 			$this->deleteRows('base3system_systype', $this->eq('base3system_systype', 'id', $typeId), 1);
-		});
+		}
+		);
 	}
 
 	public function replaceTypeDescriptions(int $typeId, array $descriptions): void {
-		$this->withCatalogueWrite(function() use ($typeId, $descriptions): void {
+		$this->withCatalogueWrite(
+			function() use ($typeId, $descriptions): void {
 			if ($typeId <= 1 || !$this->getType($typeId)) throw new \InvalidArgumentException('Unknown or reserved native content type.');
 			$table = 'base3system_systypedesc';
-			$old = array_column($this->fetchRows($table, ['lang_id', 'name', 'description'], $this->eq($table, 'type_id', $typeId)), null, 'lang_id');
+			$old = array_column(
+				$this->fetchRows(
+					$table,
+					[
+						'lang_id',
+						'name',
+						'description'
+					],
+					$this->eq(
+						$table,
+						'type_id',
+						$typeId
+					)
+				),
+				null,
+				'lang_id'
+			);
 			$new = array_column($descriptions, null, 'lang_id');
 			if (count($new) !== count($descriptions)) throw new \InvalidArgumentException('Duplicate localized type description.');
-			$languages = array_map('intval', array_column($this->fetchRows('base3system_syslang', ['id']), 'id'));
+			$languages = array_map(
+				'intval',
+				array_column(
+					$this->fetchRows(
+						'base3system_syslang',
+						['id']
+					),
+					'id'
+				)
+			);
 			foreach ($new as $lang => $row) {
 				if (!is_int($lang) || $lang <= 0 || !is_string($row['name'] ?? null) || trim($row['name']) === '' || !is_string($row['description'] ?? null)) throw new \InvalidArgumentException('Invalid localized type description.');
-				if (!in_array($lang, $languages, true) && (!isset($old[$lang]) || $old[$lang]['name'] !== $row['name'] || $old[$lang]['description'] !== $row['description'])) throw new \InvalidArgumentException('Unknown native language ID.');
+				if (!in_array(
+					$lang,
+					$languages,
+					true
+				) && (!isset($old[$lang]) || $old[$lang]['name'] !== $row['name'] || $old[$lang]['description'] !== $row['description'])) throw new \InvalidArgumentException('Unknown native language ID.');
 			}
-			foreach (array_diff_key($old, $new) as $lang => $row) $this->deleteRows($table, $this->and([$this->eq($table, 'type_id', $typeId), $this->eq($table, 'lang_id', $lang)]), 1);
+			foreach (array_diff_key(
+				$old,
+				$new
+			) as $lang => $row) $this->deleteRows(
+				$table,
+				$this->and(
+					[
+						$this->eq(
+							$table,
+							'type_id',
+							$typeId
+						),
+						$this->eq(
+							$table,
+							'lang_id',
+							$lang
+						)
+					]
+				),
+				1
+			);
 			foreach ($new as $lang => $row) {
-				if (!isset($old[$lang])) $this->insertRow($table, ['type_id' => $typeId, 'lang_id' => $lang, 'name' => $row['name'], 'description' => $row['description']]);
-				elseif ($old[$lang]['name'] !== $row['name'] || $old[$lang]['description'] !== $row['description']) $this->updateRows($table, ['name' => $row['name'], 'description' => $row['description']], $this->and([$this->eq($table, 'type_id', $typeId), $this->eq($table, 'lang_id', $lang)]), 1);
+				if (!isset($old[$lang])) $this->insertRow(
+					$table,
+					[
+						'type_id' => $typeId,
+						'lang_id' => $lang,
+						'name' => $row['name'],
+						'description' => $row['description']
+					]
+				);
+				elseif ($old[$lang]['name'] !== $row['name'] || $old[$lang]['description'] !== $row['description']) $this->updateRows(
+					$table,
+					[
+						'name' => $row['name'],
+						'description' => $row['description']
+					],
+					$this->and(
+						[
+							$this->eq(
+								$table,
+								'type_id',
+								$typeId
+							),
+							$this->eq(
+								$table,
+								'lang_id',
+								$lang
+							)
+						]
+					),
+					1
+				);
 			}
-		});
+		}
+		);
 	}
 
 	private function requireId(mixed $id, string $name): int {

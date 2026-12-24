@@ -11,7 +11,7 @@
  * Licensed under GPL-3.0
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/memora
  * https://github.com/ddbase3/Memora
  **********************************************************************/
 
@@ -34,13 +34,23 @@ final class MemoraResourceAuthorizationServiceTest extends TestCase {
 			11 => ['id' => 11, 'access' => 'edit', 'dellock' => 1]
 		];
 		$entries->method('getEntry')->willReturnCallback(static fn($id) => $rows[$id] ?? null);
-		$entries->method('getEntries')->willReturnCallback(static fn(array $options): array => array_values(array_filter(
-			$rows, static fn(array $row): bool => in_array($row['id'], $options['entry'], true)
-		)));
-		$service = new MemoraResourceAuthorizationService($entries,$this->createStub(\Base3\CoreFoundation\Usermanager\Api\IUsermanager::class));
+		$entries->method('getEntries')->willReturnCallback(
+			static fn(array $options): array => array_values(
+				array_filter(
+					$rows,
+					static fn(array $row): bool => in_array($row['id'], $options['entry'], true)
+				)
+			)
+		);
+		$service = new MemoraResourceAuthorizationService(
+			$entries,
+			$this->createStub(\Base3\CoreFoundation\Usermanager\Api\IUsermanager::class)
+		);
 		$requests = [
-			'a' => $this->request(10, 'view'), 'b' => $this->request(10, 'edit'),
-			'c' => $this->request(11, 'view'), 'd' => $this->request(11, 'edit'),
+			'a' => $this->request(10, 'view'),
+			'b' => $this->request(10, 'edit'),
+			'c' => $this->request(11, 'view'),
+			'd' => $this->request(11, 'edit'),
 			'e' => $this->request(99, 'view')
 		];
 		$batch = $service->decideMany($requests);
@@ -59,13 +69,36 @@ final class MemoraResourceAuthorizationServiceTest extends TestCase {
 	public function testUntrustedPrincipalIsNeverEvaluatedAsCurrentUser(): void {
 		$entries = $this->createMock(IEntityDataService::class);
 		$entries->expects(self::never())->method('getEntry');
-		$service = new MemoraResourceAuthorizationService($entries,$this->createStub(\Base3\CoreFoundation\Usermanager\Api\IUsermanager::class));
-		$request = new AuthorizationRequest('xrm', Permission::for('entry', 'edit'),
-			new ResourceReference('xrm', 'entry', 10), new \Base3\CoreFoundation\Authorization\Dto\SubjectReference('xrm', 'user', 27));
+		$service = new MemoraResourceAuthorizationService(
+			$entries,
+			$this->createStub(\Base3\CoreFoundation\Usermanager\Api\IUsermanager::class)
+		);
+		$request = new AuthorizationRequest(
+			'xrm',
+			Permission::for('entry', 'edit'),
+			new ResourceReference(
+				'xrm',
+				'entry',
+				10
+			),
+			new \Base3\CoreFoundation\Authorization\Dto\SubjectReference(
+				'xrm',
+				'user',
+				27
+			)
+		);
 		self::assertSame(AuthorizationDecision::DENY, $service->decide($request)->outcome);
 	}
 
 	private function request(int $id, string $permission): AuthorizationRequest {
-		return new AuthorizationRequest('xrm', Permission::for('entry', $permission), new ResourceReference('xrm', 'entry', $id));
+		return new AuthorizationRequest(
+			'xrm',
+			Permission::for('entry', $permission),
+			new ResourceReference(
+				'xrm',
+				'entry',
+				$id
+			)
+		);
 	}
 }

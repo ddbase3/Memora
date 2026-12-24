@@ -1,5 +1,20 @@
 <?php declare(strict_types=1);
 
+/***********************************************************************
+ * This file is part of Memora for BASE3 Framework.
+ *
+ * Memora is a modular XRM/CRM backend and knowledge graph for BASE3.
+ * It provides structured entities, relations, metadata and tags.
+ * ResourceFoundation contracts govern its shared entity services.
+ *
+ * Developed by Daniel Dahme
+ * Licensed under GPL-3.0
+ * https://www.gnu.org/licenses/gpl-3.0.en.html
+ *
+ * https://base3.de/v/memora
+ * https://github.com/ddbase3/Memora
+ **********************************************************************/
+
 namespace Base3\Memora\Api;
 
 /**
@@ -23,9 +38,19 @@ interface IMemoraEntryReadService {
 	 * @throws \RuntimeException Database or result failure; never report failure as no matches.
 	 * No writes, persistent state or profile changes.
 	 */
-	public function searchReadEntries(array $criteria, array $include, array $order, int $limit, int $offset, bool $includeCount = false, ?array $fields = null): array;
+	public function searchReadEntries(
+		array $criteria,
+		array $include,
+		array $order,
+		int $limit,
+		int $offset,
+		bool $includeCount = false,
+		?array $fields = null
+	): array;
 
-	/** @param array $criteria Same criteria as search. @return int Distinct readable entries before pagination. @throws \InvalidArgumentException Invalid criteria. */
+	/**
+	 * @param array $criteria Same criteria as search. @return int Distinct readable entries before pagination. @throws \InvalidArgumentException Invalid criteria.
+	 */
 	public function countReadEntries(array $criteria): int;
 
 	/**
@@ -38,8 +63,17 @@ interface IMemoraEntryReadService {
 	 * @return array{items:array,limit:int,offset:int,has_more:bool,next_offset:?int}
 	 * @throws \InvalidArgumentException Invalid fields or operation. No hidden entries contribute.
 	 */
-	public function aggregateReadEntries(array $criteria, array $groupBy, string $operation, ?string $field, int $limit, int $offset): array;
+	public function aggregateReadEntries(
+		array $criteria,
+		array $groupBy,
+		string $operation,
+		?string $field,
+		int $limit,
+		int $offset
+	): array;
 
-	/** @param string $type Registered type alias. @return array Field descriptors for the permitted typed payload. @throws \InvalidArgumentException Unknown type. */
+	/**
+	 * @param string $type Registered type alias. @return array Field descriptors for the permitted typed payload. @throws \InvalidArgumentException Unknown type.
+	 */
 	public function getReadFields(string $type): array;
 }

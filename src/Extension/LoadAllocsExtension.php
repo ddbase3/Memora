@@ -11,7 +11,7 @@
  * Licensed under GPL-3.0
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/memora
  * https://github.com/ddbase3/Memora
  **********************************************************************/
 
@@ -57,7 +57,16 @@ class LoadAllocsExtension implements IMemoraQueryExtension, ISortable {
 	public function processResult(array $rows, array $options): array {
 		foreach ($rows as &$row) {
 			if (!empty($row['allocs']) && is_string($row['allocs'])) {
-				$vals = array_filter(array_map('trim', explode(',', $row['allocs'])), fn($v) => $v !== '');
+				$vals = array_filter(
+					array_map(
+						'trim',
+						explode(
+							',',
+							$row['allocs']
+						)
+					),
+					fn($v) => $v !== ''
+				);
 				$ints = array_map('intval', $vals);
 				$ints = array_values(array_unique(array_filter($ints, fn($v) => $v > 0)));
 				$row['allocs'] = $ints;

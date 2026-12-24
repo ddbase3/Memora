@@ -11,7 +11,7 @@
  * Licensed under GPL-3.0
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/memora
  * https://github.com/ddbase3/Memora
  **********************************************************************/
 
@@ -98,7 +98,13 @@ class MemoraRoleResolver extends AbstractMemoraTableService implements IMemoraRo
 		// They remain queryable from Memora's native tables without influencing access decisions.
 		if ($includeArchived) {
 			$id = $this->normalizeId($userId);
-			return $id === null ? [] : $this->getRoleIdsForUsersAndGroups([$id], $this->getUserGroupIds($id), null, [], true);
+			return $id === null ? [] : $this->getRoleIdsForUsersAndGroups(
+				[$id],
+				$this->getUserGroupIds($id),
+				null,
+				[],
+				true
+			);
 		}
 		$user = $this->usermanager->getUserById($userId);
 		if ($user === null) return [];
@@ -111,10 +117,22 @@ class MemoraRoleResolver extends AbstractMemoraTableService implements IMemoraRo
 	}
 
 	public function getEffectiveUserRoles(int|string $userId, bool $includeArchived = false): array {
-		return $this->getRolesByIds($this->getEffectiveUserRoleIds($userId, $includeArchived), $includeArchived);
+		return $this->getRolesByIds(
+			$this->getEffectiveUserRoleIds(
+				$userId,
+				$includeArchived
+			),
+			$includeArchived
+		);
 	}
 
-	public function getRoleIdsForUsersAndGroups(array $userIds, array $groupIds, ?string $scope = null, array $permissions = [], bool $includeArchived = false): array {
+	public function getRoleIdsForUsersAndGroups(
+		array $userIds,
+		array $groupIds,
+		?string $scope = null,
+		array $permissions = [],
+		bool $includeArchived = false
+	): array {
 		$userIds = $this->normalizeIds($userIds);
 		$groupIds = $this->normalizeIds($groupIds);
 		$roleIds = [];
@@ -212,7 +230,20 @@ class MemoraRoleResolver extends AbstractMemoraTableService implements IMemoraRo
 				$where[] = $this->eq('base3system_syspermission', 'archive', 0);
 			}
 
-			foreach ($this->fetchRows('base3system_syspermission', ['id', 'scope', 'permission', 'label', 'info', 'archive', 'created', 'changed'], $this->and($where)) as $permission) {
+			foreach ($this->fetchRows(
+				'base3system_syspermission',
+				[
+					'id',
+					'scope',
+					'permission',
+					'label',
+					'info',
+					'archive',
+					'created',
+					'changed'
+				],
+				$this->and($where)
+			) as $permission) {
 				$id = $this->normalizeId($permission['id'] ?? null);
 				if ($id !== null) {
 					$permissions[$id] = $permission;
@@ -244,7 +275,11 @@ class MemoraRoleResolver extends AbstractMemoraTableService implements IMemoraRo
 
 		foreach (($role['permissions'] ?? []) as $permission) {
 			if ($scope !== null && (string)($permission['scope'] ?? '') !== $scope) continue;
-			if (!empty($permissions) && !in_array((string)($permission['permission'] ?? ''), $permissions, true)) continue;
+			if (!empty($permissions) && !in_array(
+				(string)($permission['permission'] ?? ''),
+				$permissions,
+				true
+			)) continue;
 			return true;
 		}
 

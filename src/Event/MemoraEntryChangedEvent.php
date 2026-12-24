@@ -11,16 +11,20 @@
  * Licensed under GPL-3.0
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/memora
  * https://github.com/ddbase3/Memora
  **********************************************************************/
 
 namespace Base3\Memora\Event;
 
-/** A committed native entry change, including peers whose relations changed. */
+/**
+ * A committed native entry change, including peers whose relations changed.
+ */
 final class MemoraEntryChangedEvent {
 
-	/** @var list<int> Positive native IDs, including the primary entry. */
+	/**
+	 * @var list<int> Positive native IDs, including the primary entry.
+	 */
 	public readonly array $entryIds;
 
 	/**
@@ -34,7 +38,15 @@ final class MemoraEntryChangedEvent {
 		public readonly int $entryId,
 		array $relatedEntryIds = []
 	) {
-		if (!in_array($operation, ['created', 'updated', 'deleted'], true)) throw new \InvalidArgumentException('Invalid entry event operation.');
+		if (!in_array(
+			$operation,
+			[
+				'created',
+				'updated',
+				'deleted'
+			],
+			true
+		)) throw new \InvalidArgumentException('Invalid entry event operation.');
 		$ids = [$entryId, ...$relatedEntryIds];
 		foreach ($ids as $id) {
 			if (!is_int($id) || $id <= 0) throw new \InvalidArgumentException('Invalid entry event identity.');

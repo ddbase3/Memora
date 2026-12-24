@@ -11,7 +11,7 @@
  * Licensed under GPL-3.0
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/memora
  * https://github.com/ddbase3/Memora
  **********************************************************************/
 
@@ -30,35 +30,76 @@ final class MemoraEntryAuthorizationAdministrationServiceTest extends TestCase {
 
 	public function testGrantMutationDelegatesToExistingEntityUpdatePipeline(): void {
 		$query = $this->createMock(IMemoraQueryService::class);
-		$query->method('executeQuery')->willReturnCallback(static function(array $request): QueryResult {
+		$query->method('executeQuery')->willReturnCallback(
+			static function(array $request): QueryResult {
 			$table = $request['table'] ?? '';
 			$rows = match ($table) {
-				'base3system_sysuseraccess' => [['user_id' => 15, 'mode' => 'owner'], ['user_id' => 16, 'mode' => 'visitor']],
+				'base3system_sysuseraccess' => [
+					[
+						'user_id' => 15,
+						'mode' => 'owner'
+					],
+					[
+						'user_id' => 16,
+						'mode' => 'visitor'
+					]
+				],
 				'base3system_sysuser' => [['id' => 16]],
 				default => []
 			};
 			return new QueryResult([], $rows);
-		});
+		}
+		);
 		$entries = $this->createMock(IMemoraEntryWriteService::class);
-		$entries->method('withWriteTransaction')->willReturnCallback(static fn(array $ids, callable $operation) => $operation());
+		$entries->method('withWriteTransaction')->willReturnCallback(
+			static fn(
+				array $ids,
+				callable $operation
+			) => $operation()
+		);
 		$entries->method('getEntry')->willReturn(['id' => 22, 'access' => 'edit', 'dellock' => 0]);
-		$entries->expects(self::once())->method('updateEntry')->with(22, [
-			'replaceuseraccess' => [['user_id' => 15, 'mode' => 'owner'], ['user_id' => 16, 'mode' => 'moderator']]
-		]);
+		$entries->expects(self::once())->method('updateEntry')->with(
+			22,
+			[
+				'replaceuseraccess' => [
+					[
+						'user_id' => 15,
+						'mode' => 'owner'
+					],
+					[
+						'user_id' => 16,
+						'mode' => 'moderator'
+					]
+				]
+			]
+		);
 		$service = new MemoraEntryAuthorizationAdministrationService($query, $entries);
-		$service->replaceGrants(new ResourceReference('xrm', 'entry', 22),
-			new SubjectReference('xrm', 'user', 16), [Permission::for('entry', 'moderator')]);
+		$service->replaceGrants(
+			new ResourceReference('xrm', 'entry', 22),
+			new SubjectReference('xrm', 'user', 16),
+			[Permission::for('entry', 'moderator')]
+		);
 	}
 
 	public function testInternalGrantSnapshotDoesNotRequireInteractiveEditOrWriteAnything(): void {
 		$query = $this->createStub(IMemoraQueryService::class);
-		$query->method('executeQuery')->willReturnCallback(static fn(array $request): QueryResult => new QueryResult([], match ($request['table'] ?? '') {
+		$query->method('executeQuery')->willReturnCallback(
+			static fn(array $request): QueryResult => new QueryResult(
+				[],
+				match ($request['table'] ?? '') {
 			'base3system_sysuseraccess' => [['user_id' => 15, 'mode' => 'owner']],
 			'base3system_sysgroupaccess' => [['group_id' => 3, 'mode' => 'visitor']],
 			default => throw new \LogicException('Unexpected inventory grant query.')
-		}));
+		}
+			)
+		);
 		$entries = $this->createMock(IMemoraEntryWriteService::class);
-		$entries->method('withWriteTransaction')->willReturnCallback(static fn(array $ids, callable $operation) => $operation());
+		$entries->method('withWriteTransaction')->willReturnCallback(
+			static fn(
+				array $ids,
+				callable $operation
+			) => $operation()
+		);
 		$entries->expects(self::never())->method('getEntry');
 		$entries->expects(self::never())->method('updateEntry');
 		$service = new MemoraEntryAuthorizationAdministrationService($query, $entries);
@@ -74,17 +115,39 @@ final class MemoraEntryAuthorizationAdministrationServiceTest extends TestCase {
 
 	public function testProtectedLastOwnerCannotBeRemoved(): void {
 		$query = $this->createMock(IMemoraQueryService::class);
-		$query->method('executeQuery')->willReturnCallback(static fn(array $request): QueryResult => new QueryResult([], match ($request['table'] ?? '') {
+		$query->method('executeQuery')->willReturnCallback(
+			static fn(array $request): QueryResult => new QueryResult(
+				[],
+				match ($request['table'] ?? '') {
 			'base3system_sysuseraccess' => [['user_id' => 15, 'mode' => 'owner']],
 			'base3system_sysuser' => [['id' => 15]],
 			default => []
-		}));
+		}
+			)
+		);
 		$entries = $this->createMock(IMemoraEntryWriteService::class);
-		$entries->method('withWriteTransaction')->willReturnCallback(static fn(array $ids, callable $operation) => $operation());
+		$entries->method('withWriteTransaction')->willReturnCallback(
+			static fn(
+				array $ids,
+				callable $operation
+			) => $operation()
+		);
 		$entries->method('getEntry')->willReturn(['id' => 22, 'access' => 'edit']);
 		$entries->expects(self::never())->method('updateEntry');
 		$this->expectException(\RuntimeException::class);
 		(new MemoraEntryAuthorizationAdministrationService($query, $entries))
-			->replaceGrants(new ResourceReference('xrm', 'entry', 22), new SubjectReference('xrm', 'user', 15), []);
+			->replaceGrants(
+				new ResourceReference(
+					'xrm',
+					'entry',
+					22
+				),
+				new SubjectReference(
+					'xrm',
+					'user',
+					15
+				),
+				[]
+			);
 	}
 }

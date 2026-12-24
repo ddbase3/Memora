@@ -11,7 +11,7 @@
  * Licensed under GPL-3.0
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/memora
  * https://github.com/ddbase3/Memora
  **********************************************************************/
 
@@ -32,7 +32,18 @@ class FilterByTagExtension implements IMemoraQueryExtension, ISortable {
 		foreach ((array)($options['tag'] ?? []) as $tag) $query['where'][] = Q::tag((string)$tag);
 		foreach (['intag' => false, 'excludetag' => true] as $key => $negate) {
 			$tags = array_map('strval', array_values((array)($options[$key] ?? [])));
-			if ($tags !== []) $query['where'][] = Q::entryIn($table, 'entry_id', Q::textIn(Q::field($table, 'tag'), $tags), $negate);
+			if ($tags !== []) $query['where'][] = Q::entryIn(
+				$table,
+				'entry_id',
+				Q::textIn(
+					Q::field(
+						$table,
+						'tag'
+					),
+					$tags
+				),
+				$negate
+			);
 		}
 		return $query;
 	}

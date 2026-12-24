@@ -11,7 +11,7 @@
  * Licensed under GPL-3.0
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/memora
  * https://github.com/ddbase3/Memora
  **********************************************************************/
 
@@ -40,10 +40,38 @@ class CreateTypeResolverCreateExtension implements IMemoraCreateExtension, ISort
 			'type' => 'select',
 			'table' => 'base3system_systype',
 			'fields' => [
-				[ 'element' => [ 'type' => 'fld', 'table' => 'base3system_systype', 'field' => 'id' ], 'alias' => 'id' ],
-				[ 'element' => [ 'type' => 'fld', 'table' => 'base3system_systype', 'field' => 'alias' ], 'alias' => 'alias' ],
-				[ 'element' => [ 'type' => 'fld', 'table' => 'base3system_systype', 'field' => 'dbtable' ], 'alias' => 'dbtable' ],
-				[ 'element' => [ 'type' => 'fld', 'table' => 'base3system_systype', 'field' => 'primary' ], 'alias' => 'primary' ],
+				[
+					'element' => [
+						'type' => 'fld',
+						'table' => 'base3system_systype',
+						'field' => 'id'
+					],
+					'alias' => 'id'
+				],
+				[
+					'element' => [
+						'type' => 'fld',
+						'table' => 'base3system_systype',
+						'field' => 'alias'
+					],
+					'alias' => 'alias'
+				],
+				[
+					'element' => [
+						'type' => 'fld',
+						'table' => 'base3system_systype',
+						'field' => 'dbtable'
+					],
+					'alias' => 'dbtable'
+				],
+				[
+					'element' => [
+						'type' => 'fld',
+						'table' => 'base3system_systype',
+						'field' => 'primary'
+					],
+					'alias' => 'primary'
+				],
 			],
 			'where' => Q::textEquals(Q::field('base3system_systype', 'alias'), $typeAlias),
 			'limit' => 1

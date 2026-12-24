@@ -11,7 +11,7 @@
  * Licensed under GPL-3.0
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/memora
  * https://github.com/ddbase3/Memora
  **********************************************************************/
 
@@ -107,65 +107,67 @@ class CreateModuleResolverCreateExtension implements IMemoraCreateExtension, ISo
 	}
 
 	protected function loadModuleDefinition(string $module): ?array {
-		$result = $this->dataqueryservice->executeQuery([
-			'type' => 'select',
-			'table' => 'base3system_sysmodule',
-			'fields' => [
-				[
-					'element' => [
-						'type' => 'fld',
-						'table' => 'base3system_sysmodule',
-						'field' => 'module'
+		$result = $this->dataqueryservice->executeQuery(
+			[
+				'type' => 'select',
+				'table' => 'base3system_sysmodule',
+				'fields' => [
+					[
+						'element' => [
+							'type' => 'fld',
+							'table' => 'base3system_sysmodule',
+							'field' => 'module'
+						],
+						'alias' => 'module'
 					],
-					'alias' => 'module'
+					[
+						'element' => [
+							'type' => 'fld',
+							'table' => 'base3system_sysmodule',
+							'field' => 'type_id'
+						],
+						'alias' => 'type_id'
+					],
+					[
+						'element' => [
+							'type' => 'fld',
+							'table' => 'base3system_systype',
+							'field' => 'alias',
+							'variant' => 'required'
+						],
+						'alias' => 'type_alias'
+					],
+					[
+						'element' => [
+							'type' => 'fld',
+							'table' => 'base3system_systype',
+							'field' => 'dbtable',
+							'variant' => 'required'
+						],
+						'alias' => 'type_dbtable'
+					],
+					[
+						'element' => [
+							'type' => 'fld',
+							'table' => 'base3system_systype',
+							'field' => 'primary',
+							'variant' => 'required'
+						],
+						'alias' => 'type_primary'
+					],
+					[
+						'element' => [
+							'type' => 'fld',
+							'table' => 'base3system_sysmoduletag',
+							'field' => 'tag',
+							'variant' => 'optional'
+						],
+						'alias' => 'tag'
+					]
 				],
-				[
-					'element' => [
-						'type' => 'fld',
-						'table' => 'base3system_sysmodule',
-						'field' => 'type_id'
-					],
-					'alias' => 'type_id'
-				],
-				[
-					'element' => [
-						'type' => 'fld',
-						'table' => 'base3system_systype',
-						'field' => 'alias',
-						'variant' => 'required'
-					],
-					'alias' => 'type_alias'
-				],
-				[
-					'element' => [
-						'type' => 'fld',
-						'table' => 'base3system_systype',
-						'field' => 'dbtable',
-						'variant' => 'required'
-					],
-					'alias' => 'type_dbtable'
-				],
-				[
-					'element' => [
-						'type' => 'fld',
-						'table' => 'base3system_systype',
-						'field' => 'primary',
-						'variant' => 'required'
-					],
-					'alias' => 'type_primary'
-				],
-				[
-					'element' => [
-						'type' => 'fld',
-						'table' => 'base3system_sysmoduletag',
-						'field' => 'tag',
-						'variant' => 'optional'
-					],
-					'alias' => 'tag'
-				]
-			],
-			'where' => Q::textEquals(Q::field('base3system_sysmodule', 'module'), $module)
-		]);
+				'where' => Q::textEquals(Q::field('base3system_sysmodule', 'module'), $module)
+			]
+		);
 
 		$rows = $result->rows ?? [];
 		if (empty($rows)) {

@@ -11,7 +11,7 @@
  * Licensed under GPL-3.0
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/memora
  * https://github.com/ddbase3/Memora
  **********************************************************************/
 
@@ -27,22 +27,34 @@ namespace Base3\Memora\Api;
  */
 interface IMemoraRoleResolver {
 
-	/** @return array<int,int> User identifiers relevant for the current access context. */
+	/**
+	 * @return array<int,int> User identifiers relevant for the current access context.
+	 */
 	public function getCurrentUserIds(bool $includePublic = true): array;
 
-	/** @return array<int,int> Group identifiers relevant for the current access context. */
+	/**
+	 * @return array<int,int> Group identifiers relevant for the current access context.
+	 */
 	public function getCurrentGroupIds(bool $includeDefault = true): array;
 
-	/** @return array<int,int> Role identifiers assigned directly to a user. */
+	/**
+	 * @return array<int,int> Role identifiers assigned directly to a user.
+	 */
 	public function getUserRoleIds(int|string $userId, bool $includeArchived = false): array;
 
-	/** @return array<int,int> Role identifiers assigned directly to a group. */
+	/**
+	 * @return array<int,int> Role identifiers assigned directly to a group.
+	 */
 	public function getGroupRoleIds(int|string $groupId, bool $includeArchived = false): array;
 
-	/** @return array<int,int> Effective role identifiers for a user, including group roles. */
+	/**
+	 * @return array<int,int> Effective role identifiers for a user, including group roles.
+	 */
 	public function getEffectiveUserRoleIds(int|string $userId, bool $includeArchived = false): array;
 
-	/** @return array<int,array<string,mixed>> Effective role rows for a user, including group roles and permissions. */
+	/**
+	 * @return array<int,array<string,mixed>> Effective role rows for a user, including group roles and permissions.
+	 */
 	public function getEffectiveUserRoles(int|string $userId, bool $includeArchived = false): array;
 
 	/**
@@ -55,7 +67,13 @@ interface IMemoraRoleResolver {
 	 * @param bool $includeArchived Whether archived roles should be included
 	 * @return array<int,int> Role identifiers
 	 */
-	public function getRoleIdsForUsersAndGroups(array $userIds, array $groupIds, ?string $scope = null, array $permissions = [], bool $includeArchived = false): array;
+	public function getRoleIdsForUsersAndGroups(
+		array $userIds,
+		array $groupIds,
+		?string $scope = null,
+		array $permissions = [],
+		bool $includeArchived = false
+	): array;
 
 	/**
 	 * Returns role rows for the given role identifiers, including assigned permissions.

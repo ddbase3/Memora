@@ -11,7 +11,7 @@
  * Licensed under GPL-3.0
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/memora
  * https://github.com/ddbase3/Memora
  **********************************************************************/
 
@@ -50,7 +50,17 @@ class MemoraRelationService extends AbstractMemoraTableService implements IEntit
 		return [
 			'type' => 'select',
 			'table' => $table,
-			'fields' => array_map(static fn(string $name): array => ['element' => $field($name), 'alias' => $name], ['id', 'entry_id', 'peer_id']),
+			'fields' => array_map(
+				static fn(string $name): array => [
+					'element' => $field($name),
+					'alias' => $name
+				],
+				[
+					'id',
+					'entry_id',
+					'peer_id'
+				]
+			),
 			'where' => ['type' => 'op', 'operator' => '=', 'params' => [$field('entry_id'), $entryId]],
 			'order' => [['element' => $field('peer_id'), 'direction' => 'ASC']]
 		];
@@ -79,9 +89,12 @@ class MemoraRelationService extends AbstractMemoraTableService implements IEntit
 	}
 
 	public function replaceRelations(int|string $entryId, array $peerIds): void {
-		$this->entitydataservice->updateEntry($entryId, [
-			'replaceallocs' => $this->normalizeIds($peerIds)
-		]);
+		$this->entitydataservice->updateEntry(
+			$entryId,
+			[
+				'replaceallocs' => $this->normalizeIds($peerIds)
+			]
+		);
 	}
 
 	private function requireId(int|string $id, string $name): int {

@@ -11,7 +11,7 @@
  * Licensed under GPL-3.0
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/memora
  * https://github.com/ddbase3/Memora
  **********************************************************************/
 
@@ -64,9 +64,12 @@ class MemoraMetadataService extends AbstractMemoraTableService implements IEntit
 			return;
 		}
 
-		$this->entitydataservice->updateEntry($entryId, [
-			'setmetadata' => $metadata
-		]);
+		$this->entitydataservice->updateEntry(
+			$entryId,
+			[
+				'setmetadata' => $metadata
+			]
+		);
 	}
 
 	public function removeMetadata(int|string $entryId, array $names): void {
@@ -75,9 +78,12 @@ class MemoraMetadataService extends AbstractMemoraTableService implements IEntit
 			return;
 		}
 
-		$this->entitydataservice->updateEntry($entryId, [
-			'unsetmetadata' => $names
-		]);
+		$this->entitydataservice->updateEntry(
+			$entryId,
+			[
+				'unsetmetadata' => $names
+			]
+		);
 	}
 
 	public function replaceMetadata(int|string $entryId, array $metadata): void {
@@ -107,7 +113,23 @@ class MemoraMetadataService extends AbstractMemoraTableService implements IEntit
 		if ($trimmed === '') {
 			return $value;
 		}
-		if (!in_array($trimmed[0], ['{', '[', '"'], true) && !in_array($trimmed, ['true', 'false', 'null'], true) && !is_numeric($trimmed)) {
+		if (!in_array(
+			$trimmed[0],
+			[
+				'{',
+				'[',
+				'"'
+			],
+			true
+		) && !in_array(
+			$trimmed,
+			[
+				'true',
+				'false',
+				'null'
+			],
+			true
+		) && !is_numeric($trimmed)) {
 			return $value;
 		}
 

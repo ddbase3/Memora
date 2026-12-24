@@ -11,7 +11,7 @@
  * Licensed under GPL-3.0
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/memora
  * https://github.com/ddbase3/Memora
  **********************************************************************/
 
@@ -25,7 +25,9 @@ use Base3\Memora\Api\IMemoraQueryService;
 use Base3\Memora\Api\IMemoraRoleResolver;
 use RuntimeException;
 
-/** Owns Memora's existing system role/permission catalog and direct membership tables. */
+/**
+ * Owns Memora's existing system role/permission catalog and direct membership tables.
+ */
 final class MemoraAuthorizationCatalogService extends AbstractMemoraTableService implements IAuthorizationCatalogService {
 
 	public function __construct(
@@ -35,7 +37,12 @@ final class MemoraAuthorizationCatalogService extends AbstractMemoraTableService
 	) { parent::__construct($query); }
 
 	private function assertAdministrator(): void {
-		if (!$this->authorization->decide(new AuthorizationRequest('base3', Permission::for('system', 'admin')))->isAllowed()) {
+		if (!$this->authorization->decide(
+			new AuthorizationRequest(
+				'base3',
+				Permission::for('system', 'admin')
+			)
+		)->isAllowed()) {
 			throw new RuntimeException('XRM role catalog administration denied.');
 		}
 	}
@@ -58,7 +65,15 @@ final class MemoraAuthorizationCatalogService extends AbstractMemoraTableService
 	public function getRole(int|string $roleId): ?array {
 		$this->assertAdministrator();
 		$roleId = $this->requireId($roleId, 'role');
-		$role = $this->fetchRow('base3system_sysrole', $this->roleFields(), $this->eq('base3system_sysrole', 'id', $roleId));
+		$role = $this->fetchRow(
+			'base3system_sysrole',
+			$this->roleFields(),
+			$this->eq(
+				'base3system_sysrole',
+				'id',
+				$roleId
+			)
+		);
 		if (!$role) {
 			return null;
 		}
@@ -74,15 +89,27 @@ final class MemoraAuthorizationCatalogService extends AbstractMemoraTableService
 		$permissionIds = $this->resolvePermissionIdsFromPayload($role);
 		$this->validateExistingIds($permissionIds, 'base3system_syspermission', 'permission');
 
-		$insertId = $this->insertRow('base3system_sysrole', [
-			'name' => $name,
-			'label' => array_key_exists('label', $role) ? (string)$role['label'] : null,
-			'info' => array_key_exists('info', $role) ? (string)$role['info'] : null,
-			'archive' => !empty($role['archive']) ? 1 : 0
-		], true);
+		$insertId = $this->insertRow(
+			'base3system_sysrole',
+			[
+				'name' => $name,
+				'label' => array_key_exists('label', $role) ? (string)$role['label'] : null,
+				'info' => array_key_exists('info', $role) ? (string)$role['info'] : null,
+				'archive' => !empty($role['archive']) ? 1 : 0
+			],
+			true
+		);
 
 		if (!$insertId) {
-			$existing = $this->fetchRow('base3system_sysrole', ['id'], $this->eq('base3system_sysrole', 'name', $name));
+			$existing = $this->fetchRow(
+				'base3system_sysrole',
+				['id'],
+				$this->eq(
+					'base3system_sysrole',
+					'name',
+					$name
+				)
+			);
 			$insertId = $existing['id'] ?? 0;
 		}
 
@@ -112,7 +139,11 @@ final class MemoraAuthorizationCatalogService extends AbstractMemoraTableService
 		}
 
 		$permissionIds = $this->containsPermissionPayload($patch) ? $this->resolvePermissionIdsFromPayload($patch) : null;
-		if ($permissionIds !== null) $this->validateExistingIds($permissionIds, 'base3system_syspermission', 'permission');
+		if ($permissionIds !== null) $this->validateExistingIds(
+			$permissionIds,
+			'base3system_syspermission',
+			'permission'
+		);
 		$this->updateRows('base3system_sysrole', $set, $this->eq('base3system_sysrole', 'id', $roleId), 1);
 		if ($permissionIds !== null) $this->replaceRolePermissions($roleId, $permissionIds);
 	}
@@ -132,7 +163,13 @@ final class MemoraAuthorizationCatalogService extends AbstractMemoraTableService
 			$where,
 			[
 				['element' => $this->fld('base3system_syspermission', 'scope'), 'direction' => 'ASC'],
-				['element' => $this->fld('base3system_syspermission', 'permission'), 'direction' => 'ASC']
+				[
+					'element' => $this->fld(
+						'base3system_syspermission',
+						'permission'
+					),
+					'direction' => 'ASC'
+				]
 			]
 		);
 	}
@@ -140,7 +177,15 @@ final class MemoraAuthorizationCatalogService extends AbstractMemoraTableService
 	public function getPermission(int|string $permissionId): ?array {
 		$this->assertAdministrator();
 		$permissionId = $this->requireId($permissionId, 'permission');
-		return $this->fetchRow('base3system_syspermission', $this->permissionFields(), $this->eq('base3system_syspermission', 'id', $permissionId));
+		return $this->fetchRow(
+			'base3system_syspermission',
+			$this->permissionFields(),
+			$this->eq(
+				'base3system_syspermission',
+				'id',
+				$permissionId
+			)
+		);
 	}
 
 	public function createPermission(array $permission): int|string {
@@ -148,13 +193,17 @@ final class MemoraAuthorizationCatalogService extends AbstractMemoraTableService
 		$scope = $this->requireString((string)($permission['scope'] ?? ''), 'permission scope');
 		$name = $this->requireString((string)($permission['permission'] ?? ''), 'permission name');
 
-		$insertId = $this->insertRow('base3system_syspermission', [
-			'scope' => $scope,
-			'permission' => $name,
-			'label' => array_key_exists('label', $permission) ? (string)$permission['label'] : null,
-			'info' => array_key_exists('info', $permission) ? (string)$permission['info'] : null,
-			'archive' => !empty($permission['archive']) ? 1 : 0
-		], true);
+		$insertId = $this->insertRow(
+			'base3system_syspermission',
+			[
+				'scope' => $scope,
+				'permission' => $name,
+				'label' => array_key_exists('label', $permission) ? (string)$permission['label'] : null,
+				'info' => array_key_exists('info', $permission) ? (string)$permission['info'] : null,
+				'archive' => !empty($permission['archive']) ? 1 : 0
+			],
+			true
+		);
 
 		if ($insertId) {
 			return $insertId;
@@ -163,10 +212,12 @@ final class MemoraAuthorizationCatalogService extends AbstractMemoraTableService
 		$existing = $this->fetchRow(
 			'base3system_syspermission',
 			['id'],
-			$this->and([
-				$this->eq('base3system_syspermission', 'scope', $scope),
-				$this->eq('base3system_syspermission', 'permission', $name)
-			])
+			$this->and(
+				[
+					$this->eq('base3system_syspermission', 'scope', $scope),
+					$this->eq('base3system_syspermission', 'permission', $name)
+				]
+			)
 		);
 
 		return $existing['id'] ?? 0;
@@ -186,7 +237,16 @@ final class MemoraAuthorizationCatalogService extends AbstractMemoraTableService
 			$set['archive'] = !empty($patch['archive']) ? 1 : 0;
 		}
 
-		$this->updateRows('base3system_syspermission', $set, $this->eq('base3system_syspermission', 'id', $permissionId), 1);
+		$this->updateRows(
+			'base3system_syspermission',
+			$set,
+			$this->eq(
+				'base3system_syspermission',
+				'id',
+				$permissionId
+			),
+			1
+		);
 	}
 
 	public function archivePermission(int|string $permissionId): void {
@@ -214,7 +274,13 @@ final class MemoraAuthorizationCatalogService extends AbstractMemoraTableService
 			$this->in('base3system_syspermission', 'id', $permissionIds),
 			[
 				['element' => $this->fld('base3system_syspermission', 'scope'), 'direction' => 'ASC'],
-				['element' => $this->fld('base3system_syspermission', 'permission'), 'direction' => 'ASC']
+				[
+					'element' => $this->fld(
+						'base3system_syspermission',
+						'permission'
+					),
+					'direction' => 'ASC'
+				]
 			]
 		);
 	}
@@ -225,11 +291,13 @@ final class MemoraAuthorizationCatalogService extends AbstractMemoraTableService
 		$this->validateExistingIds([$roleId], 'base3system_sysrole', 'role');
 		$permissionIds = $this->requireIds($permissionIds, 'permission');
 		$this->validateExistingIds($permissionIds, 'base3system_syspermission', 'permission');
-		$queries = [[
-			'type' => 'delete',
-			'table' => 'base3system_sysrolepermission',
-			'where' => $this->eq('base3system_sysrolepermission', 'role_id', $roleId)
-		]];
+		$queries = [
+			[
+				'type' => 'delete',
+				'table' => 'base3system_sysrolepermission',
+				'where' => $this->eq('base3system_sysrolepermission', 'role_id', $roleId)
+			]
+		];
 
 		if (!empty($permissionIds)) {
 			$values = [];
@@ -268,11 +336,13 @@ final class MemoraAuthorizationCatalogService extends AbstractMemoraTableService
 		$this->validateExistingIds([$userId], 'base3system_sysuser', 'user');
 		$roleIds = $this->requireIds($roleIds, 'role');
 		$this->validateExistingIds($roleIds, 'base3system_sysrole', 'role');
-		$queries = [[
-			'type' => 'delete',
-			'table' => 'base3system_sysuserrole',
-			'where' => $this->eq('base3system_sysuserrole', 'user_id', $userId)
-		]];
+		$queries = [
+			[
+				'type' => 'delete',
+				'table' => 'base3system_sysuserrole',
+				'where' => $this->eq('base3system_sysuserrole', 'user_id', $userId)
+			]
+		];
 
 		if (!empty($roleIds)) {
 			$values = [];
@@ -296,11 +366,13 @@ final class MemoraAuthorizationCatalogService extends AbstractMemoraTableService
 		$this->validateExistingIds([$groupId], 'base3system_sysgroup', 'group');
 		$roleIds = $this->requireIds($roleIds, 'role');
 		$this->validateExistingIds($roleIds, 'base3system_sysrole', 'role');
-		$queries = [[
-			'type' => 'delete',
-			'table' => 'base3system_sysgrouprole',
-			'where' => $this->eq('base3system_sysgrouprole', 'group_id', $groupId)
-		]];
+		$queries = [
+			[
+				'type' => 'delete',
+				'table' => 'base3system_sysgrouprole',
+				'where' => $this->eq('base3system_sysgrouprole', 'group_id', $groupId)
+			]
+		];
 
 		if (!empty($roleIds)) {
 			$values = [];
@@ -337,11 +409,13 @@ final class MemoraAuthorizationCatalogService extends AbstractMemoraTableService
 		$this->validateExistingIds([$userId], 'base3system_sysuser', 'user');
 		$groupIds = $this->requireIds($groupIds, 'group');
 		$this->validateExistingIds($groupIds, 'base3system_sysgroup', 'group');
-		$queries = [[
-			'type' => 'delete',
-			'table' => 'base3system_sysusergroup',
-			'where' => $this->eq('base3system_sysusergroup', 'user_id', $userId)
-		]];
+		$queries = [
+			[
+				'type' => 'delete',
+				'table' => 'base3system_sysusergroup',
+				'where' => $this->eq('base3system_sysusergroup', 'user_id', $userId)
+			]
+		];
 
 		if (!empty($groupIds)) {
 			$values = [];
@@ -387,7 +461,11 @@ final class MemoraAuthorizationCatalogService extends AbstractMemoraTableService
 				$where[] = $this->eq('base3system_syspermission', 'archive', 0);
 			}
 
-			foreach ($this->fetchRows('base3system_syspermission', $this->permissionFields(), $this->and($where)) as $permission) {
+			foreach ($this->fetchRows(
+				'base3system_syspermission',
+				$this->permissionFields(),
+				$this->and($where)
+			) as $permission) {
 				$permissionId = $this->normalizeId($permission['id'] ?? null);
 				if ($permissionId !== null) {
 					$permissions[$permissionId] = $permission;
@@ -462,7 +540,9 @@ final class MemoraAuthorizationCatalogService extends AbstractMemoraTableService
 		return $this->normalizeId($this->createPermission($permission));
 	}
 
-	/** Invalid input must not silently drop references before a replacement delete. */
+	/**
+	 * Invalid input must not silently drop references before a replacement delete.
+	 */
 	private function requireIds(array $ids, string $name): array {
 		$valid = [];
 		foreach ($ids as $id) {
@@ -473,7 +553,9 @@ final class MemoraAuthorizationCatalogService extends AbstractMemoraTableService
 		return array_values($valid);
 	}
 
-	/** Validates a complete native ID list before a destructive replacement. */
+	/**
+	 * Validates a complete native ID list before a destructive replacement.
+	 */
 	private function validateExistingIds(array $ids, string $table, string $name): void {
 		if ($ids === []) return;
 		$rows = $this->fetchRows($table, ['id'], $this->in($table, 'id', $ids));

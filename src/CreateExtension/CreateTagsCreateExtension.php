@@ -11,7 +11,7 @@
  * Licensed under GPL-3.0
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/memora
  * https://github.com/ddbase3/Memora
  **********************************************************************/
 
@@ -57,7 +57,12 @@ class CreateTagsCreateExtension implements IMemoraCreateExtension, ISortable {
 		$tags = $entry['tags'] ?? [];
 		if (!is_array($tags) || empty($tags)) return;
 
-		$missingTags = !empty($entry['existing_tags_only']) ? [] : array_values(array_diff($tags, $this->loadExistingTagDescriptions($tags)));
+		$missingTags = !empty($entry['existing_tags_only']) ? [] : array_values(
+			array_diff(
+				$tags,
+				$this->loadExistingTagDescriptions($tags)
+			)
+		);
 
 		if (!empty($missingTags)) {
 			$now = date('Y-m-d H:i:s');
@@ -104,30 +109,39 @@ class CreateTagsCreateExtension implements IMemoraCreateExtension, ISortable {
 	}
 
 	private function loadExistingTagDescriptions(array $tags): array {
-		$tags = array_values(array_unique(array_filter(array_map(
-			static fn($tag): string => trim((string)$tag),
-			$tags
-		), static fn(string $tag): bool => $tag !== '')));
+		$tags = array_values(
+			array_unique(
+				array_filter(
+					array_map(
+						static fn($tag): string => trim((string)$tag),
+						$tags
+					),
+					static fn(string $tag): bool => $tag !== ''
+				)
+			)
+		);
 
 		if (empty($tags)) {
 			return [];
 		}
 
-		$result = $this->dataqueryservice->executeQuery([
-			'type' => 'select',
-			'table' => 'base3system_systagdesc',
-			'fields' => [
-				[
-					'element' => [
-						'type' => 'fld',
-						'table' => 'base3system_systagdesc',
-						'field' => 'tag'
-					],
-					'alias' => 'tag'
-				]
-			],
-			'where' => Q::textIn(Q::field('base3system_systagdesc', 'tag'), $tags)
-		]);
+		$result = $this->dataqueryservice->executeQuery(
+			[
+				'type' => 'select',
+				'table' => 'base3system_systagdesc',
+				'fields' => [
+					[
+						'element' => [
+							'type' => 'fld',
+							'table' => 'base3system_systagdesc',
+							'field' => 'tag'
+						],
+						'alias' => 'tag'
+					]
+				],
+				'where' => Q::textIn(Q::field('base3system_systagdesc', 'tag'), $tags)
+			]
+		);
 
 		$existing = [];
 		foreach (($result->rows ?? []) as $row) {

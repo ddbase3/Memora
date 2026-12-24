@@ -11,7 +11,7 @@
  * Licensed under GPL-3.0
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/memora
  * https://github.com/ddbase3/Memora
  **********************************************************************/
 
@@ -89,7 +89,11 @@ class UpdateMetadataUpdateExtension implements IMemoraUpdateExtension, ISortable
 							'type' => 'op',
 							'operator' => '=',
 							'params' => [
-								[ 'type' => 'fld', 'table' => 'base3system_sysmetadata', 'field' => 'entry_id' ],
+								[
+									'type' => 'fld',
+									'table' => 'base3system_sysmetadata',
+									'field' => 'entry_id'
+								],
 								$entryId
 							]
 						],
@@ -119,11 +123,21 @@ class UpdateMetadataUpdateExtension implements IMemoraUpdateExtension, ISortable
 								'type' => 'op',
 								'operator' => '=',
 								'params' => [
-									[ 'type' => 'fld', 'table' => 'base3system_sysmetadata', 'field' => 'entry_id' ],
+									[
+										'type' => 'fld',
+										'table' => 'base3system_sysmetadata',
+										'field' => 'entry_id'
+									],
 									$entryId
 								]
 							],
-							Q::textEquals(Q::field('base3system_sysmetadata', 'name'), $name)
+							Q::textEquals(
+								Q::field(
+									'base3system_sysmetadata',
+									'name'
+								),
+								$name
+							)
 						]
 					],
 					'limit' => 1
@@ -134,11 +148,13 @@ class UpdateMetadataUpdateExtension implements IMemoraUpdateExtension, ISortable
 			$context['transaction_queries'][] = [
 				'type' => 'insert',
 				'table' => 'base3system_sysmetadata',
-				'values' => [[
-					'entry_id' => $entryId,
-					'name' => $name,
-					'data' => $encoded
-				]]
+				'values' => [
+					[
+						'entry_id' => $entryId,
+						'name' => $name,
+						'data' => $encoded
+					]
+				]
 			];
 		}
 	}
@@ -150,7 +166,14 @@ class UpdateMetadataUpdateExtension implements IMemoraUpdateExtension, ISortable
 			'type' => 'select',
 			'table' => 'base3system_sysmetadata',
 			'fields' => [
-				[ 'element' => [ 'type' => 'fld', 'table' => 'base3system_sysmetadata', 'field' => 'entry_id' ], 'alias' => 'entry_id' ]
+				[
+					'element' => [
+						'type' => 'fld',
+						'table' => 'base3system_sysmetadata',
+						'field' => 'entry_id'
+					],
+					'alias' => 'entry_id'
+				]
 			],
 			'where' => [
 				'type' => 'op',
@@ -160,7 +183,11 @@ class UpdateMetadataUpdateExtension implements IMemoraUpdateExtension, ISortable
 						'type' => 'op',
 						'operator' => '=',
 						'params' => [
-							[ 'type' => 'fld', 'table' => 'base3system_sysmetadata', 'field' => 'entry_id' ],
+							[
+								'type' => 'fld',
+								'table' => 'base3system_sysmetadata',
+								'field' => 'entry_id'
+							],
 							$entryId
 						]
 					],

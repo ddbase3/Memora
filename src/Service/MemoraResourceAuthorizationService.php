@@ -11,7 +11,7 @@
  * Licensed under GPL-3.0
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/memora
  * https://github.com/ddbase3/Memora
  **********************************************************************/
 
@@ -24,10 +24,15 @@ use Base3\CoreFoundation\Authorization\Dto\AuthorizationRequest;
 use Base3\ResourceFoundation\Api\IEntityDataService;
 use InvalidArgumentException;
 
-/** XRM entry decisions delegate to the authoritative Memora query/access pipeline. */
+/**
+ * XRM entry decisions delegate to the authoritative Memora query/access pipeline.
+ */
 final class MemoraResourceAuthorizationService implements IAuthorizationService {
 
-	public function __construct(private readonly IEntityDataService $entries, private readonly IUsermanager $users) {}
+	public function __construct(
+		private readonly IEntityDataService $entries,
+		private readonly IUsermanager $users
+	) {}
 
 	public function getDefaultAuthority(): string { return 'xrm'; }
 
@@ -45,7 +50,14 @@ final class MemoraResourceAuthorizationService implements IAuthorizationService 
 		if ($resource === null || $resource->type !== 'entry' || !ctype_digit((string)$resource->id) || (int)$resource->id <= 0) {
 			return AuthorizationDecision::deny('invalid_entry_resource');
 		}
-		if ($request->permission->scope !== 'entry' || !in_array($request->permission->permission, ['view', 'edit'], true)) {
+		if ($request->permission->scope !== 'entry' || !in_array(
+			$request->permission->permission,
+			[
+				'view',
+				'edit'
+			],
+			true
+		)) {
 			return AuthorizationDecision::deny('unsupported_entry_permission');
 		}
 		try {
@@ -70,19 +82,38 @@ final class MemoraResourceAuthorizationService implements IAuthorizationService 
 			$id = $request->resource?->id;
 			if ($request->authority !== 'xrm' || $request->subject !== null || $request->onBehalfOf !== null ||
 				$request->resource?->type !== 'entry' || $id === null || !ctype_digit((string)$id) || (int)$id <= 0 ||
-				$request->permission->scope !== 'entry' || !in_array($request->permission->permission, ['view', 'edit'], true)) {
+				$request->permission->scope !== 'entry' || !in_array(
+					$request->permission->permission,
+					[
+						'view',
+						'edit'
+					],
+					true
+				)) {
 				$decisions[$key] = $this->decide($request);
 				continue;
 			}
 			$batched[$key] = $request;
 		}
-		$ids = array_values(array_unique(array_map(static fn(AuthorizationRequest $request): int => (int)$request->resource->id, $batched)));
+		$ids = array_values(
+			array_unique(
+				array_map(
+					static fn(AuthorizationRequest $request): int => (int)$request->resource->id,
+					$batched
+				)
+			)
+		);
 		$modes = [];
 		try {
 			// Memora's FilterByEntryExtension and LoadAccessExtension enforce the same
 			// native ACL in one query rather than issuing N independent lookups.
 			foreach (array_chunk($ids, 300) as $chunk) {
-				foreach ($this->entries->getEntries(['entry' => $chunk, 'loadaccess' => true]) as $row) {
+				foreach ($this->entries->getEntries(
+					[
+						'entry' => $chunk,
+						'loadaccess' => true
+					]
+				) as $row) {
 					$id = (int)($row['id'] ?? 0);
 					if ($id > 0 && !isset($modes[$id])) $modes[$id] = [
 						'mode' => (string)($row['access'] ?? 'none'),

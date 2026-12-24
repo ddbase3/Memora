@@ -11,7 +11,7 @@
  * Licensed under GPL-3.0
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/memora
  * https://github.com/ddbase3/Memora
  **********************************************************************/
 
@@ -31,7 +31,13 @@ abstract class AbstractMemoraTableService {
 		return $this->dataqueryservice->executeQuery($query);
 	}
 
-	protected function fetchRows(string $table, array $fields, ?array $where = null, array $order = [], ?int $limit = null): array {
+	protected function fetchRows(
+		string $table,
+		array $fields,
+		?array $where = null,
+		array $order = [],
+		?int $limit = null
+	): array {
 		$query = [
 			'type' => 'select',
 			'table' => $table,
@@ -122,15 +128,22 @@ abstract class AbstractMemoraTableService {
 	}
 
 	protected function transaction(array $queries): void {
-		$queries = array_values(array_filter($queries, static fn($query): bool => is_array($query) && !empty($query)));
+		$queries = array_values(
+			array_filter(
+				$queries,
+				static fn($query): bool => is_array($query) && !empty($query)
+			)
+		);
 		if (empty($queries)) {
 			return;
 		}
 
-		$this->execute([
-			'type' => 'transaction',
-			'queries' => $queries
-		]);
+		$this->execute(
+			[
+				'type' => 'transaction',
+				'queries' => $queries
+			]
+		);
 	}
 
 	protected function fields(string $table, array $fields): array {
@@ -182,7 +195,18 @@ abstract class AbstractMemoraTableService {
 	}
 
 	protected function in(string $table, string $field, array $values): array {
-		if ($values && count(array_filter($values, 'is_string')) === count($values)) return Q::textIn(Q::field($table, $field), $values);
+		if ($values && count(
+			array_filter(
+				$values,
+				'is_string'
+			)
+		) === count($values)) return Q::textIn(
+			Q::field(
+				$table,
+				$field
+			),
+			$values
+		);
 		return [
 			'type' => 'op',
 			'operator' => 'IN',

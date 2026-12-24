@@ -11,7 +11,7 @@
  * Licensed under GPL-3.0
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/memora
  * https://github.com/ddbase3/Memora
  **********************************************************************/
 
@@ -38,7 +38,10 @@ class LoadNameExtension implements IMemoraQueryExtension, ISortable {
 
 	public function applyToQuery(array $query, array $options): array {
 		$name = [
-			'type' => 'fld', 'table' => 'base3system_sysname', 'field' => 'name', 'variant' => 'optional'
+			'type' => 'fld',
+			'table' => 'base3system_sysname',
+			'field' => 'name',
+			'variant' => 'optional'
 		];
 		if (isset($options['name_lang_id'])) {
 			$lang = $options['name_lang_id'];
@@ -50,19 +53,44 @@ class LoadNameExtension implements IMemoraQueryExtension, ISortable {
 			$lang = SearchQueryLanguage::DEFAULT_ID;
 			if ($userId > 0) {
 				$table = 'base3system_sysuser';
-				$result = $this->dataqueryservice->executeQuery([
-					'type' => 'select', 'table' => $table,
-					'fields' => [['element' => ['type' => 'fld', 'table' => $table, 'field' => 'lang_id'], 'alias' => 'lang_id']],
-					'where' => ['type' => 'op', 'operator' => '=', 'params' => [
-						['type' => 'fld', 'table' => $table, 'field' => 'id'], $userId
-					]]
-				]);
+				$result = $this->dataqueryservice->executeQuery(
+					[
+						'type' => 'select',
+						'table' => $table,
+						'fields' => [
+							[
+								'element' => [
+									'type' => 'fld',
+									'table' => $table,
+									'field' => 'lang_id'
+								],
+								'alias' => 'lang_id'
+							]
+						],
+						'where' => [
+							'type' => 'op',
+							'operator' => '=',
+							'params' => [
+								['type' => 'fld', 'table' => $table, 'field' => 'id'],
+								$userId
+							]
+						]
+					]
+				);
 				$lang = (int)($result->rows[0]['lang_id'] ?? SearchQueryLanguage::DEFAULT_ID);
 			}
-			$name = ['type' => 'fn', 'function' => 'COALESCE', 'params' => [
-				$this->nameForLanguage($name, $lang, 'suggest_name_current'),
-				$this->nameForLanguage($name, SearchQueryLanguage::DEFAULT_ID, 'suggest_name_default')
-			]];
+			$name = [
+				'type' => 'fn',
+				'function' => 'COALESCE',
+				'params' => [
+					$this->nameForLanguage($name, $lang, 'suggest_name_current'),
+					$this->nameForLanguage(
+						$name,
+						SearchQueryLanguage::DEFAULT_ID,
+						'suggest_name_default'
+					)
+				]
+			];
 		}
 		$query['fields'][] = ['element' => $name, 'alias' => 'name'];
 		return $query;

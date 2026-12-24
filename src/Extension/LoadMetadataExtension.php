@@ -11,7 +11,7 @@
  * Licensed under GPL-3.0
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/memora
  * https://github.com/ddbase3/Memora
  **********************************************************************/
 
@@ -56,23 +56,60 @@ class LoadMetadataExtension implements IMemoraQueryExtension, ISortable {
 		$metaQuery = [
 			'type' => 'select',
 			'fields' => [
-				[ 'element' => [ 'type' => 'fld', 'table' => 'base3system_sysmetadata', 'field' => 'entry_id' ], 'alias' => 'entry_id' ],
-				[ 'element' => [ 'type' => 'fld', 'table' => 'base3system_sysmetadata', 'field' => 'name' ], 'alias' => 'name' ],
-				[ 'element' => [ 'type' => 'fld', 'table' => 'base3system_sysmetadata', 'field' => 'data' ], 'alias' => 'data' ]
+				[
+					'element' => [
+						'type' => 'fld',
+						'table' => 'base3system_sysmetadata',
+						'field' => 'entry_id'
+					],
+					'alias' => 'entry_id'
+				],
+				[
+					'element' => [
+						'type' => 'fld',
+						'table' => 'base3system_sysmetadata',
+						'field' => 'name'
+					],
+					'alias' => 'name'
+				],
+				[
+					'element' => [
+						'type' => 'fld',
+						'table' => 'base3system_sysmetadata',
+						'field' => 'data'
+					],
+					'alias' => 'data'
+				]
 			],
 			'table' => 'base3system_sysmetadata',
 			'where' => [
 				'type' => 'op',
 				'operator' => 'IN',
 				'params' => [
-					[ 'type' => 'fld', 'table' => 'base3system_sysmetadata', 'field' => 'entry_id' ],
+					[
+						'type' => 'fld',
+						'table' => 'base3system_sysmetadata',
+						'field' => 'entry_id'
+					],
 					$ids
 				]
 			]
 		];
 
 		if (isset($options['readmetadatakeys'])) {
-			$metaQuery['where'] = Q::combine('AND', [$metaQuery['where'], Q::textIn(Q::field('base3system_sysmetadata', 'name'), $options['readmetadatakeys'])]);
+			$metaQuery['where'] = Q::combine(
+				'AND',
+				[
+					$metaQuery['where'],
+					Q::textIn(
+						Q::field(
+							'base3system_sysmetadata',
+							'name'
+						),
+						$options['readmetadatakeys']
+					)
+				]
+			);
 		}
 		$metaResult = $this->dataqueryservice->executeQuery($metaQuery);
 		$metaRows = $metaResult->rows ?? [];

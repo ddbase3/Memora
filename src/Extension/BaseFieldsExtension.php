@@ -11,7 +11,7 @@
  * Licensed under GPL-3.0
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/memora
  * https://github.com/ddbase3/Memora
  **********************************************************************/
 
@@ -30,14 +30,70 @@ class BaseFieldsExtension implements IMemoraQueryExtension, ISortable {
 	public function applyToQuery(array $query, array $options): array {
 		// Add base fields (if not already defined)
 		$baseFields = [
-			[ 'element' => [ 'type' => 'fld', 'table' => 'base3system_sysentry', 'field' => 'id' ], 'alias' => 'id' ],
-			[ 'element' => [ 'type' => 'fld', 'table' => 'base3system_sysentry', 'field' => 'uuid' ], 'alias' => 'uuid' ],
-			[ 'element' => [ 'type' => 'fld', 'table' => 'base3system_sysentry', 'field' => 'archive' ], 'alias' => 'archive' ],
-			[ 'element' => [ 'type' => 'fld', 'table' => 'base3system_sysentry', 'field' => 'dellock' ], 'alias' => 'dellock' ],
-			[ 'element' => [ 'type' => 'fld', 'table' => 'base3system_sysentry', 'field' => 'connections' ], 'alias' => 'connections' ],
-			[ 'element' => [ 'type' => 'fld', 'table' => 'base3system_sysentry', 'field' => 'etag' ], 'alias' => 'etag' ],
-			[ 'element' => [ 'type' => 'fld', 'table' => 'base3system_sysentry', 'field' => 'created' ], 'alias' => 'created' ],
-			[ 'element' => [ 'type' => 'fld', 'table' => 'base3system_sysentry', 'field' => 'changed' ], 'alias' => 'changed' ]
+			[
+				'element' => [
+					'type' => 'fld',
+					'table' => 'base3system_sysentry',
+					'field' => 'id'
+				],
+				'alias' => 'id'
+			],
+			[
+				'element' => [
+					'type' => 'fld',
+					'table' => 'base3system_sysentry',
+					'field' => 'uuid'
+				],
+				'alias' => 'uuid'
+			],
+			[
+				'element' => [
+					'type' => 'fld',
+					'table' => 'base3system_sysentry',
+					'field' => 'archive'
+				],
+				'alias' => 'archive'
+			],
+			[
+				'element' => [
+					'type' => 'fld',
+					'table' => 'base3system_sysentry',
+					'field' => 'dellock'
+				],
+				'alias' => 'dellock'
+			],
+			[
+				'element' => [
+					'type' => 'fld',
+					'table' => 'base3system_sysentry',
+					'field' => 'connections'
+				],
+				'alias' => 'connections'
+			],
+			[
+				'element' => [
+					'type' => 'fld',
+					'table' => 'base3system_sysentry',
+					'field' => 'etag'
+				],
+				'alias' => 'etag'
+			],
+			[
+				'element' => [
+					'type' => 'fld',
+					'table' => 'base3system_sysentry',
+					'field' => 'created'
+				],
+				'alias' => 'created'
+			],
+			[
+				'element' => [
+					'type' => 'fld',
+					'table' => 'base3system_sysentry',
+					'field' => 'changed'
+				],
+				'alias' => 'changed'
+			]
 		];
 
 		// Merge base fields only if not already defined
@@ -77,4 +133,3 @@ class BaseFieldsExtension implements IMemoraQueryExtension, ISortable {
 		return 100;
 	}
 }
-

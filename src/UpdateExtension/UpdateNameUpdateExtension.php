@@ -11,7 +11,7 @@
  * Licensed under GPL-3.0
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/memora
  * https://github.com/ddbase3/Memora
  **********************************************************************/
 
@@ -72,7 +72,11 @@ class UpdateNameUpdateExtension implements IMemoraUpdateExtension, ISortable {
 							'type' => 'op',
 							'operator' => '=',
 							'params' => [
-								[ 'type' => 'fld', 'table' => 'base3system_sysname', 'field' => 'entry_id' ],
+								[
+									'type' => 'fld',
+									'table' => 'base3system_sysname',
+									'field' => 'entry_id'
+								],
 								$entryId
 							]
 						],
@@ -80,7 +84,11 @@ class UpdateNameUpdateExtension implements IMemoraUpdateExtension, ISortable {
 							'type' => 'op',
 							'operator' => '=',
 							'params' => [
-								[ 'type' => 'fld', 'table' => 'base3system_sysname', 'field' => 'lang_id' ],
+								[
+									'type' => 'fld',
+									'table' => 'base3system_sysname',
+									'field' => 'lang_id'
+								],
 								self::DEFAULT_LANG_ID
 							]
 						]
@@ -94,11 +102,13 @@ class UpdateNameUpdateExtension implements IMemoraUpdateExtension, ISortable {
 		$context['transaction_queries'][] = [
 			'type' => 'insert',
 			'table' => 'base3system_sysname',
-			'values' => [[
-				'entry_id' => $entryId,
-				'lang_id' => self::DEFAULT_LANG_ID,
-				'name' => $name
-			]]
+			'values' => [
+				[
+					'entry_id' => $entryId,
+					'lang_id' => self::DEFAULT_LANG_ID,
+					'name' => $name
+				]
+			]
 		];
 	}
 
@@ -109,7 +119,14 @@ class UpdateNameUpdateExtension implements IMemoraUpdateExtension, ISortable {
 			'type' => 'select',
 			'table' => 'base3system_sysname',
 			'fields' => [
-				[ 'element' => [ 'type' => 'fld', 'table' => 'base3system_sysname', 'field' => 'entry_id' ], 'alias' => 'entry_id' ]
+				[
+					'element' => [
+						'type' => 'fld',
+						'table' => 'base3system_sysname',
+						'field' => 'entry_id'
+					],
+					'alias' => 'entry_id'
+				]
 			],
 			'where' => [
 				'type' => 'op',
@@ -119,7 +136,11 @@ class UpdateNameUpdateExtension implements IMemoraUpdateExtension, ISortable {
 						'type' => 'op',
 						'operator' => '=',
 						'params' => [
-							[ 'type' => 'fld', 'table' => 'base3system_sysname', 'field' => 'entry_id' ],
+							[
+								'type' => 'fld',
+								'table' => 'base3system_sysname',
+								'field' => 'entry_id'
+							],
 							$entryId
 						]
 					],
@@ -127,7 +148,11 @@ class UpdateNameUpdateExtension implements IMemoraUpdateExtension, ISortable {
 						'type' => 'op',
 						'operator' => '=',
 						'params' => [
-							[ 'type' => 'fld', 'table' => 'base3system_sysname', 'field' => 'lang_id' ],
+							[
+								'type' => 'fld',
+								'table' => 'base3system_sysname',
+								'field' => 'lang_id'
+							],
 							self::DEFAULT_LANG_ID
 						]
 					]

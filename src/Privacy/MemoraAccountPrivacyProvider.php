@@ -1,5 +1,20 @@
 <?php declare(strict_types=1);
 
+/***********************************************************************
+ * This file is part of Memora for BASE3 Framework.
+ *
+ * Memora is a modular XRM/CRM backend and knowledge graph for BASE3.
+ * It provides structured entities, relations, metadata and tags.
+ * ResourceFoundation contracts govern its shared entity services.
+ *
+ * Developed by Daniel Dahme
+ * Licensed under GPL-3.0
+ * https://www.gnu.org/licenses/gpl-3.0.en.html
+ *
+ * https://base3.de/v/memora
+ * https://github.com/ddbase3/Memora
+ **********************************************************************/
+
 namespace Base3\Memora\Privacy;
 
 use Base3\Core\Usermanager\Base3System\Base3SystemUsermanager;
@@ -17,7 +32,9 @@ use Base3\CoreFoundation\Usermanager\Api\IUsermanager;
 use Base3\Memora\Service\MemoraAccountService;
 use RuntimeException;
 
-/** Native account owner participation, not a claim of full XRM data coverage. */
+/**
+ * Native account owner participation, not a claim of full XRM data coverage.
+ */
 final class MemoraAccountPrivacyProvider extends AbstractPrivacyProvider {
 
 	public function __construct(
@@ -46,20 +63,35 @@ final class MemoraAccountPrivacyProvider extends AbstractPrivacyProvider {
 
 	public function describe(PrivacySubject $subject): array {
 		if ($this->account($subject) === null) return [];
-		return [new PrivacyProcessingInformation(
-			'native_xrm_account',
-			$this->translation->translate('MemoraPrivacy', 'processing', 'purpose'),
-			['native_account', 'login', 'display_name', 'email', 'language', 'account_mode', 'native_references'],
-			['native_account', 'account_administration'],
-			['authorized_account', 'authorized_operators'],
-			$this->translation->translate('MemoraPrivacy', 'processing', 'retention')
-		)];
+		return [
+			new PrivacyProcessingInformation(
+				'native_xrm_account',
+				$this->translation->translate('MemoraPrivacy', 'processing', 'purpose'),
+				[
+					'native_account',
+					'login',
+					'display_name',
+					'email',
+					'language',
+					'account_mode',
+					'native_references'
+				],
+				['native_account', 'account_administration'],
+				['authorized_account', 'authorized_operators'],
+				$this->translation->translate('MemoraPrivacy', 'processing', 'retention')
+			)
+		];
 	}
 
 	public function getCapabilities(PrivacySubject $subject): array {
 		if ($this->account($subject) === null) return [];
-		return [PrivacyOperation::INFORMATION, PrivacyOperation::ACCESS, PrivacyOperation::PORTABILITY,
-			PrivacyOperation::RECTIFICATION, PrivacyOperation::ACCOUNT_ANONYMIZATION];
+		return [
+			PrivacyOperation::INFORMATION,
+			PrivacyOperation::ACCESS,
+			PrivacyOperation::PORTABILITY,
+			PrivacyOperation::RECTIFICATION,
+			PrivacyOperation::ACCOUNT_ANONYMIZATION
+		];
 	}
 
 	public function execute(PrivacyProviderRequest $request): PrivacyProviderResult {
@@ -79,24 +111,43 @@ final class MemoraAccountPrivacyProvider extends AbstractPrivacyProvider {
 				return new PrivacyProviderResult(PrivacyOutcome::UNSUPPORTED, 'owner_review_required');
 			}
 			$this->accounts->anonymize($id);
-			return new PrivacyProviderResult(PrivacyOutcome::COMPLETE, 'native_account_anonymized_records_retained');
+			return new PrivacyProviderResult(
+				PrivacyOutcome::COMPLETE,
+				'native_account_anonymized_records_retained'
+			);
 		}
 		if ($operation === PrivacyOperation::INFORMATION) {
-			return new PrivacyProviderResult(PrivacyOutcome::COMPLETE, '', array_map(
-				static fn(PrivacyProcessingInformation $activity): array => get_object_vars($activity),
-				$this->describe($request->request->subject)
-			));
+			return new PrivacyProviderResult(
+				PrivacyOutcome::COMPLETE,
+				'',
+				array_map(
+					static fn(PrivacyProcessingInformation $activity): array => get_object_vars($activity),
+					$this->describe($request->request->subject)
+				)
+			);
 		}
-		if (!is_array($scope)) return new PrivacyProviderResult(PrivacyOutcome::UNSUPPORTED, 'owner_review_required');
+		if (!is_array($scope)) return new PrivacyProviderResult(
+			PrivacyOutcome::UNSUPPORTED,
+			'owner_review_required'
+		);
 		if (in_array($operation, [PrivacyOperation::ACCESS, PrivacyOperation::PORTABILITY], true)
 			&& $scope === ['scope' => 'native_account']) {
 			$row = $this->accounts->account($id);
-			if ($row === null) return new PrivacyProviderResult(PrivacyOutcome::UNAVAILABLE, 'native_account_unavailable');
+			if ($row === null) return new PrivacyProviderResult(
+				PrivacyOutcome::UNAVAILABLE,
+				'native_account_unavailable'
+			);
 			if ($operation === PrivacyOperation::PORTABILITY) unset($row['mode']);
 			return new PrivacyProviderResult(PrivacyOutcome::COMPLETE, 'native_account_projection', [$row]);
 		}
 		if ($operation === PrivacyOperation::RECTIFICATION && ($scope['scope'] ?? null) === 'native_account'
-			&& array_diff(array_keys($scope), ['scope', 'values']) === [] && is_array($scope['values'] ?? null)) {
+			&& array_diff(
+				array_keys($scope),
+				[
+					'scope',
+					'values'
+				]
+			) === [] && is_array($scope['values'] ?? null)) {
 			$this->accounts->rectify($id, $scope['values']);
 			return new PrivacyProviderResult(PrivacyOutcome::COMPLETE, 'native_account_corrected');
 		}

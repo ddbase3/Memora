@@ -11,7 +11,7 @@
  * Licensed under GPL-3.0
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/memora
  * https://github.com/ddbase3/Memora
  **********************************************************************/
 
@@ -46,7 +46,8 @@ class AccessExtension implements IMemoraQueryExtension, ISortable {
 		return $query;
 	}
 
-	/** Native grant predicate, also used for the access projection of the same entries.
+	/**
+	 * Native grant predicate, also used for the access projection of the same entries.
 	 * Each grant is tested independently, so a group grant requires no user-grant row.
 	 * @param IUsermanager $users Trusted current native actor.
 	 * @param IMemoraRoleResolver $roles Existing native group membership resolver.
@@ -59,24 +60,65 @@ class AccessExtension implements IMemoraQueryExtension, ISortable {
 		$userId = (int)($users->getUser()?->id ?? 0);
 		$publicModes = $edit ? ['moderator'] : ['visitor', 'moderator'];
 		$ownModes = $edit ? ['moderator', 'owner'] : ['visitor', 'moderator', 'owner'];
-		$conditions = [Q::entryIn($userTable, 'entry_id', Q::op('AND',
-			Q::op('=', Q::field($userTable, 'user_id'), self::DEFAULT_USER_ID),
-			Q::op('IN', Q::field($userTable, 'mode'), ...$publicModes)
-		))];
-		if ($userId > self::DEFAULT_USER_ID) $conditions[] = Q::entryIn($userTable, 'entry_id', Q::op('AND',
-			Q::op('=', Q::field($userTable, 'user_id'), $userId),
-			Q::op('IN', Q::field($userTable, 'mode'), ...$ownModes)
-		));
-		$groups = array_values(array_filter(array_map('intval', $roles->getCurrentGroupIds()), static fn(int $id): bool => $id > 0));
-		if ($groups !== []) $conditions[] = Q::entryIn($groupTable, 'entry_id', Q::op('AND',
-			Q::op('IN', Q::field($groupTable, 'group_id'), ...$groups),
-			Q::op('IN', Q::field($groupTable, 'mode'), ...($edit ? ['moderator'] : ['visitor', 'moderator', 'owner']))
-		));
+		$conditions = [
+			Q::entryIn(
+				$userTable,
+				'entry_id',
+				Q::op(
+					'AND',
+					Q::op('=', Q::field($userTable, 'user_id'), self::DEFAULT_USER_ID),
+					Q::op('IN', Q::field($userTable, 'mode'), ...$publicModes)
+				)
+			)
+		];
+		if ($userId > self::DEFAULT_USER_ID) $conditions[] = Q::entryIn(
+			$userTable,
+			'entry_id',
+			Q::op(
+				'AND',
+				Q::op('=', Q::field($userTable, 'user_id'), $userId),
+				Q::op('IN', Q::field($userTable, 'mode'), ...$ownModes)
+			)
+		);
+		$groups = array_values(
+			array_filter(
+				array_map(
+					'intval',
+					$roles->getCurrentGroupIds()
+				),
+				static fn(int $id): bool => $id > 0
+			)
+		);
+		if ($groups !== []) $conditions[] = Q::entryIn(
+			$groupTable,
+			'entry_id',
+			Q::op(
+				'AND',
+				Q::op('IN', Q::field($groupTable, 'group_id'), ...$groups),
+				Q::op(
+					'IN',
+					Q::field(
+						$groupTable,
+						'mode'
+					),
+					...($edit ? ['moderator'] : [
+						'visitor',
+						'moderator',
+						'owner'
+					])
+				)
+			)
+		);
 		return Q::combine('OR', $conditions);
 	}
 
 	public static function hasEntryAdminPermission(IAuthorizationService $authorization): bool {
-		return $authorization->decide(new AuthorizationRequest('base3', Permission::for('entry', 'admin')))->isAllowed();
+		return $authorization->decide(
+			new AuthorizationRequest(
+				'base3',
+				Permission::for('entry', 'admin')
+			)
+		)->isAllowed();
 	}
 
 	private function isVerifiedTechnicalQuery(array $options): bool {

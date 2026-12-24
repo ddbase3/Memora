@@ -11,7 +11,7 @@
  * Licensed under GPL-3.0
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/memora
  * https://github.com/ddbase3/Memora
  **********************************************************************/
 
@@ -43,13 +43,19 @@ class UpdateUserAccessUpdateExtension implements IMemoraUpdateExtension, ISortab
 		}
 
 		if (array_key_exists('replaceuseraccess', $patch)) {
-			$patch['replaceuseraccess'] = $this->normalizeAccessList($patch['replaceuseraccess'], 'replaceuseraccess');
+			$patch['replaceuseraccess'] = $this->normalizeAccessList(
+				$patch['replaceuseraccess'],
+				'replaceuseraccess'
+			);
 		}
 		if (array_key_exists('adduseraccess', $patch)) {
 			$patch['adduseraccess'] = $this->normalizeAccessList($patch['adduseraccess'], 'adduseraccess');
 		}
 		if (array_key_exists('removeuseraccess', $patch)) {
-			$patch['removeuseraccess'] = $this->normalizeAccessList($patch['removeuseraccess'], 'removeuseraccess');
+			$patch['removeuseraccess'] = $this->normalizeAccessList(
+				$patch['removeuseraccess'],
+				'removeuseraccess'
+			);
 		}
 	}
 
@@ -67,7 +73,11 @@ class UpdateUserAccessUpdateExtension implements IMemoraUpdateExtension, ISortab
 					'type' => 'op',
 					'operator' => '=',
 					'params' => [
-						[ 'type' => 'fld', 'table' => 'base3system_sysuseraccess', 'field' => 'entry_id' ],
+						[
+							'type' => 'fld',
+							'table' => 'base3system_sysuseraccess',
+							'field' => 'entry_id'
+						],
 						$entryId
 					]
 				]
@@ -108,7 +118,11 @@ class UpdateUserAccessUpdateExtension implements IMemoraUpdateExtension, ISortab
 							'type' => 'op',
 							'operator' => '=',
 							'params' => [
-								[ 'type' => 'fld', 'table' => 'base3system_sysuseraccess', 'field' => 'entry_id' ],
+								[
+									'type' => 'fld',
+									'table' => 'base3system_sysuseraccess',
+									'field' => 'entry_id'
+								],
 								$entryId
 							]
 						],
@@ -116,7 +130,11 @@ class UpdateUserAccessUpdateExtension implements IMemoraUpdateExtension, ISortab
 							'type' => 'op',
 							'operator' => '=',
 							'params' => [
-								[ 'type' => 'fld', 'table' => 'base3system_sysuseraccess', 'field' => 'user_id' ],
+								[
+									'type' => 'fld',
+									'table' => 'base3system_sysuseraccess',
+									'field' => 'user_id'
+								],
 								$item['user_id']
 							]
 						],
@@ -124,7 +142,11 @@ class UpdateUserAccessUpdateExtension implements IMemoraUpdateExtension, ISortab
 							'type' => 'op',
 							'operator' => '=',
 							'params' => [
-								[ 'type' => 'fld', 'table' => 'base3system_sysuseraccess', 'field' => 'mode' ],
+								[
+									'type' => 'fld',
+									'table' => 'base3system_sysuseraccess',
+									'field' => 'mode'
+								],
 								$item['mode']
 							]
 						]

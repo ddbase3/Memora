@@ -11,7 +11,7 @@
  * Licensed under GPL-3.0
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/memora
  * https://github.com/ddbase3/Memora
  **********************************************************************/
 
@@ -38,10 +38,26 @@ class LoadAccessExtension implements IMemoraQueryExtension, ISortable {
 
 	public function applyToQuery(array $query, array $options): array {
 		$element = AccessExtension::hasEntryAdminPermission($this->authorization) ? 'edit' : [
-			'type' => 'case', 'cases' => [
-				['when' => AccessExtension::grantCondition($this->usermanager, $this->roles, true), 'then' => 'edit'],
-				['when' => AccessExtension::grantCondition($this->usermanager, $this->roles, false), 'then' => 'view']
-			], 'else' => 'none'
+			'type' => 'case',
+			'cases' => [
+				[
+					'when' => AccessExtension::grantCondition(
+						$this->usermanager,
+						$this->roles,
+						true
+					),
+					'then' => 'edit'
+				],
+				[
+					'when' => AccessExtension::grantCondition(
+						$this->usermanager,
+						$this->roles,
+						false
+					),
+					'then' => 'view'
+				]
+			],
+			'else' => 'none'
 		];
 		$query['fields'][] = ['element' => $element, 'alias' => 'access'];
 		return $query;

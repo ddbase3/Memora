@@ -11,7 +11,7 @@
  * Licensed under GPL-3.0
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/memora
  * https://github.com/ddbase3/Memora
  **********************************************************************/
 
@@ -163,10 +163,38 @@ class UpdateTypedDataUpdateExtension implements IMemoraUpdateExtension, ISortabl
 			'type' => 'select',
 			'table' => 'base3system_sysentry',
 			'fields' => [
-				[ 'element' => [ 'type' => 'fld', 'table' => 'base3system_sysentry', 'field' => 'type_id' ], 'alias' => 'type_id' ],
-				[ 'element' => [ 'type' => 'fld', 'table' => 'base3system_systype', 'field' => 'alias' ], 'alias' => 'type_alias' ],
-				[ 'element' => [ 'type' => 'fld', 'table' => 'base3system_systype', 'field' => 'dbtable' ], 'alias' => 'type_dbtable' ],
-				[ 'element' => [ 'type' => 'fld', 'table' => 'base3system_systype', 'field' => 'primary' ], 'alias' => 'type_primary' ]
+				[
+					'element' => [
+						'type' => 'fld',
+						'table' => 'base3system_sysentry',
+						'field' => 'type_id'
+					],
+					'alias' => 'type_id'
+				],
+				[
+					'element' => [
+						'type' => 'fld',
+						'table' => 'base3system_systype',
+						'field' => 'alias'
+					],
+					'alias' => 'type_alias'
+				],
+				[
+					'element' => [
+						'type' => 'fld',
+						'table' => 'base3system_systype',
+						'field' => 'dbtable'
+					],
+					'alias' => 'type_dbtable'
+				],
+				[
+					'element' => [
+						'type' => 'fld',
+						'table' => 'base3system_systype',
+						'field' => 'primary'
+					],
+					'alias' => 'type_primary'
+				]
 			],
 			'where' => [
 				'type' => 'op',
@@ -197,7 +225,14 @@ class UpdateTypedDataUpdateExtension implements IMemoraUpdateExtension, ISortabl
 			'type' => 'select',
 			'table' => $tableName,
 			'fields' => [
-				[ 'element' => [ 'type' => 'fld', 'table' => $tableName, 'field' => 'id' ], 'alias' => 'id' ]
+				[
+					'element' => [
+						'type' => 'fld',
+						'table' => $tableName,
+						'field' => 'id'
+					],
+					'alias' => 'id'
+				]
 			],
 			'where' => [
 				'type' => 'op',

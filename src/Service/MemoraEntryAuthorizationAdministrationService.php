@@ -11,7 +11,7 @@
  * Licensed under GPL-3.0
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/memora
  * https://github.com/ddbase3/Memora
  **********************************************************************/
 
@@ -30,7 +30,9 @@ use Base3\Memora\Api\IMemoraEntryWriteService;
 use InvalidArgumentException;
 use RuntimeException;
 
-/** One native Memora owner for direct user/group entry ACL grants. */
+/**
+ * One native Memora owner for direct user/group entry ACL grants.
+ */
 final class MemoraEntryAuthorizationAdministrationService extends AbstractMemoraTableService implements IAuthorizationAdministrationService, IMemoraInventoryGrantReader {
 
 	private const MODES = ['visitor', 'moderator', 'owner'];
@@ -45,7 +47,11 @@ final class MemoraEntryAuthorizationAdministrationService extends AbstractMemora
 		}
 		$editable = $resource !== null && $this->canEdit($resource);
 		return new AuthorizationCapabilities(
-			'xrm', $editable, $editable, false, ['user', 'group'],
+			'xrm',
+			$editable,
+			$editable,
+			false,
+			['user', 'group'],
 			['Direct user/group ACL only; no inherited grants. Global roles and permissions use the native role catalog.']
 		);
 	}
@@ -60,7 +66,11 @@ final class MemoraEntryAuthorizationAdministrationService extends AbstractMemora
 		$subjects = [];
 		foreach ($this->getGrants($resource) as $grant) {
 			$key = $grant->subject->kind . ':' . $grant->subject->id;
-			$subjects[$key] = new AuthorizationSubject($grant->subject, ucfirst($grant->subject->kind) . ' ' . $grant->subject->id, true);
+			$subjects[$key] = new AuthorizationSubject(
+				$grant->subject,
+				ucfirst($grant->subject->kind) . ' ' . $grant->subject->id,
+				true
+			);
 		}
 		return array_values($subjects);
 	}
@@ -77,7 +87,10 @@ final class MemoraEntryAuthorizationAdministrationService extends AbstractMemora
 
 	private function readNativeGrants(ResourceReference $resource, int $entryId, bool $editable): array {
 		$grants = [];
-		foreach (['user' => 'base3system_sysuseraccess', 'group' => 'base3system_sysgroupaccess'] as $kind => $table) {
+		foreach ([
+			'user' => 'base3system_sysuseraccess',
+			'group' => 'base3system_sysgroupaccess'
+		] as $kind => $table) {
 			$field = $kind . '_id';
 			$rows = $this->fetchRows($table, [$field, 'mode'], $this->eq($table, 'entry_id', $entryId));
 			foreach ($rows as $row) {
@@ -86,19 +99,37 @@ final class MemoraEntryAuthorizationAdministrationService extends AbstractMemora
 				if ($subjectId < 1) continue;
 				$grants[] = new AuthorizationGrant(
 					new SubjectReference('xrm', $kind, $subjectId),
-					Permission::for('entry', $row['mode']), $resource, $editable, false
+					Permission::for('entry', $row['mode']),
+					$resource,
+					$editable,
+					false
 				);
 			}
 		}
 		return $grants;
 	}
 
-	public function replaceGrants(ResourceReference $resource, SubjectReference $subject, array $permissions): void {
+	public function replaceGrants(
+		ResourceReference $resource,
+		SubjectReference $subject,
+		array $permissions
+	): void {
 		$entryId = $this->assertEditable($resource);
-		$this->entries->withWriteTransaction([$entryId], fn() => $this->replaceGrantsInTransaction($resource, $subject, $permissions));
+		$this->entries->withWriteTransaction(
+			[$entryId],
+			fn() => $this->replaceGrantsInTransaction(
+				$resource,
+				$subject,
+				$permissions
+			)
+		);
 	}
 
-	private function replaceGrantsInTransaction(ResourceReference $resource, SubjectReference $subject, array $permissions): void {
+	private function replaceGrantsInTransaction(
+		ResourceReference $resource,
+		SubjectReference $subject,
+		array $permissions
+	): void {
 		$entryId = $this->assertEditable($resource);
 		if ($subject->authority !== 'xrm' || !in_array($subject->kind, ['user', 'group'], true) ||
 			!ctype_digit((string)$subject->id) || (int)$subject->id < 1 || count($permissions) > 1) {
@@ -119,7 +150,15 @@ final class MemoraEntryAuthorizationAdministrationService extends AbstractMemora
 		$subjectId = (int)$subject->id;
 		$table = $subject->kind === 'user' ? 'base3system_sysuseraccess' : 'base3system_sysgroupaccess';
 		$field = $subject->kind . '_id';
-		if (!$this->fetchRow('base3system_sys' . $subject->kind, ['id'], $this->eq('base3system_sys' . $subject->kind, 'id', $subjectId))) {
+		if (!$this->fetchRow(
+			'base3system_sys' . $subject->kind,
+			['id'],
+			$this->eq(
+				'base3system_sys' . $subject->kind,
+				'id',
+				$subjectId
+			)
+		)) {
 			throw new InvalidArgumentException('Unknown native ACL subject.');
 		}
 		// Inspect the native rows, but submit the complete replacement through the
@@ -139,9 +178,12 @@ final class MemoraEntryAuthorizationAdministrationService extends AbstractMemora
 		}
 		if ($ownerIsChanged && $ownerCount === 1) throw new RuntimeException('The last entry owner cannot be removed.');
 		if ($mode !== null) $replacement[] = [$field => $subjectId, 'mode' => $mode];
-		$this->entries->updateEntry($entryId, [
-			$subject->kind === 'user' ? 'replaceuseraccess' : 'replacegroupaccess' => $replacement
-		]);
+		$this->entries->updateEntry(
+			$entryId,
+			[
+				$subject->kind === 'user' ? 'replaceuseraccess' : 'replacegroupaccess' => $replacement
+			]
+		);
 	}
 
 	private function canEdit(ResourceReference $resource): bool {

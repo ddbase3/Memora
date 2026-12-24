@@ -1,18 +1,37 @@
 <?php declare(strict_types=1);
 
+/***********************************************************************
+ * This file is part of Memora for BASE3 Framework.
+ *
+ * Memora is a modular XRM/CRM backend and knowledge graph for BASE3.
+ * It provides structured entities, relations, metadata and tags.
+ * ResourceFoundation contracts govern its shared entity services.
+ *
+ * Developed by Daniel Dahme
+ * Licensed under GPL-3.0
+ * https://www.gnu.org/licenses/gpl-3.0.en.html
+ *
+ * https://base3.de/v/memora
+ * https://github.com/ddbase3/Memora
+ **********************************************************************/
+
 namespace Base3\Memora\Service;
 
 use Base3\Core\Usermanager\Base3System\Base3SystemUsermanager;
 use RuntimeException;
 
-/** Native XRM account projection and in-place privacy changes through DataHawk. */
+/**
+ * Native XRM account projection and in-place privacy changes through DataHawk.
+ */
 final class MemoraAccountService extends AbstractMemoraTableService {
 
 	private const TABLE = 'base3system_sysuser';
 	private const FIELDS = ['id', 'name', 'fullname', 'email', 'lang_id', 'mode'];
 	private const INVALID_PASSWORD = '!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!';
 
-	/** Read one verified native account, never its credential material. */
+	/**
+	 * Read one verified native account, never its credential material.
+	 */
 	public function account(int $id): ?array {
 		$this->requireAccountId($id);
 		$row = $this->fetchRow(self::TABLE, self::FIELDS, $this->eq(self::TABLE, 'id', $id));
@@ -30,7 +49,8 @@ final class MemoraAccountService extends AbstractMemoraTableService {
 	 */
 	public function anonymize(int $id): void {
 		$this->requireAccountId($id);
-		$this->dataqueryservice->runInTransaction(function() use ($id): void {
+		$this->dataqueryservice->runInTransaction(
+			function() use ($id): void {
 			$row = $this->lockAccount($id);
 			$alias = 'anon-' . $id;
 			$mode = Base3SystemUsermanager::MODE_ANONYMIZED;
@@ -45,21 +65,26 @@ final class MemoraAccountService extends AbstractMemoraTableService {
 			if (!in_array((int)$row['mode'], [0, 1, 2], true)) {
 				throw new RuntimeException('Unknown native account mode.');
 			}
-			$collision = $this->execute([
-				'type' => 'select',
-				'table' => self::TABLE,
-				'fields' => $this->fields(self::TABLE, ['id']),
-				'where' => $this->and([
-					$this->eq(self::TABLE, 'name', $alias),
-					$this->neq(self::TABLE, 'id', $id)
-				]),
-				'for_update' => true
-			]);
+			$collision = $this->execute(
+				[
+					'type' => 'select',
+					'table' => self::TABLE,
+					'fields' => $this->fields(self::TABLE, ['id']),
+					'where' => $this->and(
+						[
+							$this->eq(self::TABLE, 'name', $alias),
+							$this->neq(self::TABLE, 'id', $id)
+						]
+					),
+					'for_update' => true
+				]
+			);
 			if ($collision->rows) throw new RuntimeException('Native anonymization alias already in use.');
 			$this->write($id, $values + ['password' => self::INVALID_PASSWORD]);
 			$this->verifyValues($this->lockAccount($id), $values);
 			$this->verifyInvalidatedPassword($id);
-		});
+		}
+		);
 	}
 
 	/**
@@ -80,13 +105,30 @@ final class MemoraAccountService extends AbstractMemoraTableService {
 				throw new RuntimeException('Invalid native account correction value.');
 			}
 		}
-		$this->dataqueryservice->runInTransaction(function() use ($id, $values): void {
+		$this->dataqueryservice->runInTransaction(
+			function() use ($id, $values): void {
 			$row = $this->lockAccount($id);
-			if (!in_array((int)$row['mode'], [0, 1, 2], true)) throw new RuntimeException('Account unavailable.');
-			$changed = array_filter($values, static fn($value, $key) => $value !== (string)$row[$key], ARRAY_FILTER_USE_BOTH);
+			if (!in_array(
+				(int)$row['mode'],
+				[
+					0,
+					1,
+					2
+				],
+				true
+			)) throw new RuntimeException('Account unavailable.');
+			$changed = array_filter(
+				$values,
+				static fn(
+					$value,
+					$key
+				) => $value !== (string)$row[$key],
+				ARRAY_FILTER_USE_BOTH
+			);
 			if ($changed) $this->write($id, $changed);
 			$this->verifyValues($this->lockAccount($id), $values);
-		});
+		}
+		);
 	}
 
 	private function requireAccountId(int $id): void {
@@ -94,13 +136,15 @@ final class MemoraAccountService extends AbstractMemoraTableService {
 	}
 
 	private function lockAccount(int $id): array {
-		$result = $this->execute([
-			'type' => 'select',
-			'table' => self::TABLE,
-			'fields' => $this->fields(self::TABLE, self::FIELDS),
-			'where' => $this->eq(self::TABLE, 'id', $id),
-			'for_update' => true
-		]);
+		$result = $this->execute(
+			[
+				'type' => 'select',
+				'table' => self::TABLE,
+				'fields' => $this->fields(self::TABLE, self::FIELDS),
+				'where' => $this->eq(self::TABLE, 'id', $id),
+				'for_update' => true
+			]
+		);
 		if (count($result->rows) !== 1) throw new RuntimeException('Native account unavailable.');
 		$this->verifyAccount($result->rows[0], $id);
 		return $result->rows[0];
@@ -112,31 +156,39 @@ final class MemoraAccountService extends AbstractMemoraTableService {
 		}
 	}
 
-	/** Verify only the fixed invalidation marker under the existing row lock. */
+	/**
+	 * Verify only the fixed invalidation marker under the existing row lock.
+	 */
 	private function verifyInvalidatedPassword(int $id): void {
-		$result = $this->execute([
-			'type' => 'select',
-			'table' => self::TABLE,
-			'fields' => $this->fields(self::TABLE, ['id']),
-			'where' => $this->and([
-				$this->eq(self::TABLE, 'id', $id),
-				$this->eq(self::TABLE, 'password', self::INVALID_PASSWORD)
-			]),
-			'for_update' => true
-		]);
+		$result = $this->execute(
+			[
+				'type' => 'select',
+				'table' => self::TABLE,
+				'fields' => $this->fields(self::TABLE, ['id']),
+				'where' => $this->and(
+					[
+						$this->eq(self::TABLE, 'id', $id),
+						$this->eq(self::TABLE, 'password', self::INVALID_PASSWORD)
+					]
+				),
+				'for_update' => true
+			]
+		);
 		if (count($result->rows) !== 1 || (string)($result->rows[0]['id'] ?? '') !== (string)$id) {
 			throw new RuntimeException('Native password invalidation not verified.');
 		}
 	}
 
 	private function write(int $id, array $values): void {
-		$result = $this->execute([
-			'type' => 'update',
-			'table' => self::TABLE,
-			'set' => $values,
-			'where' => $this->eq(self::TABLE, 'id', $id),
-			'limit' => 1
-		]);
+		$result = $this->execute(
+			[
+				'type' => 'update',
+				'table' => self::TABLE,
+				'set' => $values,
+				'where' => $this->eq(self::TABLE, 'id', $id),
+				'limit' => 1
+			]
+		);
 		if ($result->affectedRows !== 1) throw new RuntimeException('Native account update not verified.');
 	}
 
