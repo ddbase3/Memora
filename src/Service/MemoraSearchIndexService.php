@@ -41,52 +41,54 @@ final class MemoraSearchIndexService {
 	 * Run one bounded batch, including cleanup; persists progress only after a successful entry commit.
 	 */
 	public function runBatch(): array {
-		$this->database->connect();
-		if (!$this->database->connected()) throw new \RuntimeException('memora.searchindex.database');
-		$lock = $this->scalar('SELECT GET_LOCK(' . self::LOCK . ', 0)');
-		if ((string)$lock === '0') return ['locked' => true];
-		if ((string)$lock !== '1') throw new \RuntimeException('memora.searchindex.lock');
-		try {
-			// No DDL. Do not pretend that a MyISAM delete/insert can be rolled back.
-			$engine = $this->scalar("SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='base3system_syssearch'");
-			if (strtoupper((string)$engine) !== 'INNODB') throw new \RuntimeException('memora.searchindex.transactional_table_required');
-			$entryEngine = $this->scalar("SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='base3system_sysentry'");
-			if (strtoupper((string)$entryEngine) !== 'INNODB') throw new \RuntimeException('memora.searchindex.transactional_entry_required');
-			$cursor = $this->state->get(self::STATE_KEY);
-			$this->check();
-			if ($cursor === null) {
-				$cursor = ['phase' => 'initial', 'id' => 0, 'since' => $this->cutoff()];
-				$this->saveCursor($cursor);
-			}
-			$this->validateCursor($cursor);
-			$indexed = 0;
-			if ($cursor['phase'] === 'initial') {
-				$rows = $this->rows('SELECT id FROM base3system_sysentry WHERE id > ' . $cursor['id'] . ' ORDER BY id LIMIT ' . self::BATCH_SIZE);
-				foreach ($rows as $row) {
-					$id = (int)$row['id'];
-					$this->indexEntry($id);
-					$cursor['id'] = $id;
-					$this->saveCursor($cursor);
-					$indexed++;
-				}
-				if (count($rows) < self::BATCH_SIZE) {
-					$cursor = [
-						'phase' => 'incremental',
-						'from' => $cursor['since'],
-						'until' => null,
-						'changed' => $cursor['since'],
-						'id' => 0
-					];
+		return $this->database->withConnectionScope(function() {
+			$this->database->connect();
+			if (!$this->database->connected()) throw new \RuntimeException('memora.searchindex.database');
+			$lock = $this->scalar('SELECT GET_LOCK(' . self::LOCK . ', 0)');
+			if ((string)$lock === '0') return ['locked' => true];
+			if ((string)$lock !== '1') throw new \RuntimeException('memora.searchindex.lock');
+			try {
+				// No DDL. Do not pretend that a MyISAM delete/insert can be rolled back.
+				$engine = $this->scalar("SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='base3system_syssearch'");
+				if (strtoupper((string)$engine) !== 'INNODB') throw new \RuntimeException('memora.searchindex.transactional_table_required');
+				$entryEngine = $this->scalar("SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='base3system_sysentry'");
+				if (strtoupper((string)$entryEngine) !== 'INNODB') throw new \RuntimeException('memora.searchindex.transactional_entry_required');
+				$cursor = $this->state->get(self::STATE_KEY);
+				$this->check();
+				if ($cursor === null) {
+					$cursor = ['phase' => 'initial', 'id' => 0, 'since' => $this->cutoff()];
 					$this->saveCursor($cursor);
 				}
-			} else {
-				$indexed = $this->incremental($cursor);
+				$this->validateCursor($cursor);
+				$indexed = 0;
+				if ($cursor['phase'] === 'initial') {
+					$rows = $this->rows('SELECT id FROM base3system_sysentry WHERE id > ' . $cursor['id'] . ' ORDER BY id LIMIT ' . self::BATCH_SIZE);
+					foreach ($rows as $row) {
+						$id = (int)$row['id'];
+						$this->indexEntry($id);
+						$cursor['id'] = $id;
+						$this->saveCursor($cursor);
+						$indexed++;
+					}
+					if (count($rows) < self::BATCH_SIZE) {
+						$cursor = [
+							'phase' => 'incremental',
+							'from' => $cursor['since'],
+							'until' => null,
+							'changed' => $cursor['since'],
+							'id' => 0
+						];
+						$this->saveCursor($cursor);
+					}
+				} else {
+					$indexed = $this->incremental($cursor);
+				}
+				$removed = $this->removeOrphans();
+				return ['phase' => $cursor['phase'], 'indexed' => $indexed, 'removed' => $removed];
+			} finally {
+				$this->scalar('SELECT RELEASE_LOCK(' . self::LOCK . ')');
 			}
-			$removed = $this->removeOrphans();
-			return ['phase' => $cursor['phase'], 'indexed' => $indexed, 'removed' => $removed];
-		} finally {
-			$this->scalar('SELECT RELEASE_LOCK(' . self::LOCK . ')');
-		}
+		});
 	}
 
 	private function incremental(array &$cursor): int {

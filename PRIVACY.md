@@ -96,3 +96,7 @@ retired account, it verifies the same row and marker without performing an
 additional write. COMPLETE certifies only the native row transformation.
 Historical content, related rows, technical service identities and backups
 are unaffected; no irreversible full-person anonymization is claimed.
+
+## Search index connection scope
+
+The existing search-index advisory lock is tied to one physical connection. Connection loss aborts the batch without replaying application statements. Search data, cursor storage, permissions, retention and recipients remain unchanged.

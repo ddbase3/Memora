@@ -36,6 +36,8 @@ final class SearchIndexDatabaseDouble implements IDatabase {
 	private ?array $snapshot = null;
 	private bool $connected = false;
 	private array $result = [];
+	public function withConnectionScope(callable $work): mixed { return $work(); }
+
 
 	public function connect(): void { $this->connected = true; }
 	public function connected(): bool { return $this->connected; }

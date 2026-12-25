@@ -2211,3 +2211,7 @@ The scoped native account anonymization result is COMPLETE only after
 the same account row, retired mode and non-authenticating password marker
 have been verified. A retry of an already verified retired account does
 not write a new row or delete related data.
+
+## Connection-local search index lock
+
+The existing search indexing batch runs under IDatabase::withConnectionScope(). The MySQL advisory lock cannot be carried across an automatic reconnect. A lost connection aborts the batch; existing cursor and transactional recovery rules remain in force. External database implementations must support actual connection pinning.
