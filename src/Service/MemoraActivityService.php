@@ -38,8 +38,18 @@ class MemoraActivityService extends AbstractMemoraTableService implements IEntit
 		parent::__construct($dataqueryservice);
 	}
 
+	/**
+	 * Read native entry logs only for the current actor with entry/view.
+	 * @param int|string $entryId Native entry identifier.
+	 * @param array<string,mixed> $options Existing query options.
+	 * @return array<int,array<string,mixed>> Matching activity rows.
+	 * @throws AccessDeniedException No explicit native view permission.
+	 * @throws \InvalidArgumentException Invalid entry identifier.
+	 * @throws \RuntimeException Query execution failure.
+	 */
 	public function getLogs(int|string $entryId, array $options = []): array {
 		$entryId = $this->requireId($entryId, 'entry');
+		$this->requireEntryView($entryId);
 		$limit = isset($options['limit']) ? max(1, (int)$options['limit']) : null;
 		$direction = !empty($options['reverse']) ? 'DESC' : 'ASC';
 
@@ -70,8 +80,18 @@ class MemoraActivityService extends AbstractMemoraTableService implements IEntit
 		);
 	}
 
+	/**
+	 * Read native entry comments only for the current actor with entry/view.
+	 * @param int|string $entryId Native entry identifier.
+	 * @param array<string,mixed> $options Existing query options.
+	 * @return array<int,array<string,mixed>> Matching activity rows.
+	 * @throws AccessDeniedException No explicit native view permission.
+	 * @throws \InvalidArgumentException Invalid entry identifier.
+	 * @throws \RuntimeException Query execution failure.
+	 */
 	public function getComments(int|string $entryId, array $options = []): array {
 		$entryId = $this->requireId($entryId, 'entry');
+		$this->requireEntryView($entryId);
 		$where = [$this->eq('base3system_syscomment', 'entry_id', $entryId)];
 
 		if (array_key_exists('parent_id', $options)) {
@@ -202,6 +222,18 @@ class MemoraActivityService extends AbstractMemoraTableService implements IEntit
 		);
 		if (!$row) throw new \RuntimeException('Comment not available.');
 		return $row;
+	}
+
+	/** Require an explicit decision at the native entry resource boundary. */
+	private function requireEntryView(int $entryId): void {
+		$decision = $this->authorization->decide(
+			new AuthorizationRequest(
+				'xrm',
+				Permission::for('entry', 'view'),
+				new ResourceReference('xrm', 'entry', $entryId)
+			)
+		);
+		if (!$decision->isAllowed()) throw new AccessDeniedException('Entry activity read denied.');
 	}
 
 	private function requireCommentActor(int $entryId): int {

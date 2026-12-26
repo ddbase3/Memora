@@ -2292,3 +2292,23 @@ integration database: native group access, archive/profile/search filters,
 duplicate reverse allocations, localized names, three-page traversal,
 withdrawal, and failed/absent query extensions. Native live concurrency
 and database query plans are deployment checks.
+
+## Native entry activity read authorization (5.1.5)
+
+The existing MemoraActivityService requires an explicit ALLOW from the
+native XRM entry/view authority before reading an entry's logs or
+comments. Both methods use the existing actor identity and entry
+resource; query options do not select a different actor. In particular,
+a denied or indeterminate decision is not an empty activity list and
+must not reach the activity tables. An authorized empty result and a
+database failure remain distinct. The same check applies on every call,
+including subsequent calls after permission withdrawal.
+
+No new permission, interface, microservice, query schema, storage, timer
+or identity mapping is introduced. Existing comment mutation rules and
+native change-log creation are unchanged. This step does not migrate
+Manager activity dialogs or change the separately existing addLog method.
+
+Run the MemoraActivityServiceTest and MissionBayXrm native read/write
+smokes. The write smoke uses synthetic actor changes and native access
+rows to exercise owner, visitor, unrelated user and revocation behavior.

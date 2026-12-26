@@ -125,3 +125,17 @@ empty result. No extra storage, grant, recipient, audit stream, transfer,
 or retention change. No historical allocations or connection counters
 are updated by these reads. Live access withdrawal, database isolation
 and performance remain deployment verification responsibilities.
+
+## Native activity read protection (5.1.5)
+
+Entity logs and comments may contain user identifiers, activity timestamps,
+actions and user-authored text. The existing native XRM entry/view decision
+now gates both activity reads in Memora before processing their associated
+rows. Denied and indeterminate decisions do not read these tables; access
+is evaluated again on subsequent calls. Existing authorized readers,
+storage, transport, recipients, mutation rules and retention remain
+unchanged. No new grants, personal data or disclosure destination are
+introduced. This does not alter historical logs, establish their accuracy,
+or prove deletion or retention compliance. The existing addLog operation
+and independent logging systems are not changed by this read-protection
+step. Review production access and retention in the actual deployment.
