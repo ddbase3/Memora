@@ -151,7 +151,7 @@ Metadata stores arbitrary named values attached to an entry. These values may be
 
 ### Allocs
 
-Allocs are undirected relations between entities. Internally they are stored once in `base3system_sysalloc`, while `base3system_sysallocview` exposes both directions for reading.
+Allocs are undirected relations between entities. A new allocation is stored once in `base3system_sysalloc`, while `base3system_sysallocview` exposes both directions for reading. Legacy rows may use either stored orientation; pre-existing duplicate rows can still exist.
 
 ### Access
 
@@ -674,7 +674,8 @@ or:
 Rules:
 
 * allocs are undirected
-* Memora stores only one canonical relation row in `base3system_sysalloc`
+* new allocation rows are stored in canonical ID order in `base3system_sysalloc`
+* existing allocation rows in either ID order represent the same undirected relationship; adding an existing peer preserves its row ID and any allocation data
 * `replaceallocs` must not be combined with `addallocs` or `removeallocs`
 
 #### User Access
@@ -2215,3 +2216,44 @@ not write a new row or delete related data.
 ## Connection-local search index lock
 
 The existing search indexing batch runs under IDatabase::withConnectionScope(). The MySQL advisory lock cannot be carried across an automatic reconnect. A lost connection aborts the batch; existing cursor and transactional recovery rules remain in force. External database implementations must support actual connection pinning.
+
+
+## Undirected allocation delta correctness (5.1.3)
+
+The native update extension now compares both stored orientations in the
+existing Memora write transaction before inserting missing peer pairs.
+It uses a current locking read on the allocation table after the existing
+entry locks and source edit check. Repeated additions of either orientation
+do not create a second row or rewrite an existing allocation ID. If the
+native lookup fails, the update fails; it cannot report absence. Existing
+remove operations still match either orientation. Explicit remove-then-add
+and full replacement retain their previous semantics.
+
+The live XRM schema has an ordered unique key on (entry_id_1, entry_id_2),
+not an undirected uniqueness constraint. The legacy database contains
+reverse-oriented pairs, existing duplicates and self allocations. No
+bulk normalization, merging, deletion or schema migration is performed
+as part of this release, since allocation IDs can have associated data.
+An existing duplicate pair is left intact unless explicitly removed.
+New Memora allocations are written in canonical orientation. Existing
+Memora row locks serialize native writes involving the same entry;
+the still-active legacy writers do not necessarily share the same lock
+protocol. The change is not a database-wide guarantee against concurrent
+legacy writes. No change to native source edit authorization, credentials,
+or grants is introduced.
+
+The stored `connections` counter is legacy and is not maintained by
+the Memora relation delta. Do not rely on it for counts. Its eventual
+removal requires a separate review of remaining consumers and a
+versioned schema change; this release neither changes its values nor
+drops the column.
+
+Verification: run `php plugin/MissionBayXrm/test/Integration/XrmWriteSmoke.php`
+from the XRM application root with the matching MissionBayXrm fixture.
+It checks native compiled SQL for existing forward/reverse relationships,
+duplicate requests, preservation of row IDs, removal in both orientations,
+read failure, rollback and edit denial using a synthetic database. The
+SQLite fixture does not establish actual InnoDB lock behavior, concurrency
+with Oldservice or production access. In particular, test concurrent
+native additions in a disposable InnoDB copy before migration of Manager
+relation writes. No public test endpoint or new storage is introduced.

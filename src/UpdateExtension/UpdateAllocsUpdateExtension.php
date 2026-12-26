@@ -19,8 +19,12 @@ namespace Base3\Memora\UpdateExtension;
 
 use Base3\CoreFoundation\Api\ISortable;
 use Base3\Memora\Api\IMemoraUpdateExtension;
+use Base3\Memora\Api\IMemoraQueryService;
+use Base3\Memora\Query\EntryQueryExpression as Q;
 
 class UpdateAllocsUpdateExtension implements IMemoraUpdateExtension, ISortable {
+
+	public function __construct(private readonly IMemoraQueryService $dataqueryservice) {}
 
 	public function isApplicable(array $patch): bool {
 		return !empty($patch['addallocs'])
@@ -125,105 +129,91 @@ class UpdateAllocsUpdateExtension implements IMemoraUpdateExtension, ISortable {
 
 		$remove = $patch['removeallocs'] ?? [];
 		if (!empty($remove)) {
-			$or = [];
-
-			foreach ($remove as $peerId) {
-				$or[] = [
-					'type' => 'op',
-					'operator' => 'OR',
-					'params' => [
-						[
-							'type' => 'op',
-							'operator' => 'AND',
-							'params' => [
-								[
-									'type' => 'op',
-									'operator' => '=',
-									'params' => [
-										[
-											'type' => 'fld',
-											'table' => 'base3system_sysalloc',
-											'field' => 'entry_id_1'
-										],
-										$entryId
-									]
-								],
-								[
-									'type' => 'op',
-									'operator' => '=',
-									'params' => [
-										[
-											'type' => 'fld',
-											'table' => 'base3system_sysalloc',
-											'field' => 'entry_id_2'
-										],
-										$peerId
-									]
-								]
-							]
-						],
-						[
-							'type' => 'op',
-							'operator' => 'AND',
-							'params' => [
-								[
-									'type' => 'op',
-									'operator' => '=',
-									'params' => [
-										[
-											'type' => 'fld',
-											'table' => 'base3system_sysalloc',
-											'field' => 'entry_id_1'
-										],
-										$peerId
-									]
-								],
-								[
-									'type' => 'op',
-									'operator' => '=',
-									'params' => [
-										[
-											'type' => 'fld',
-											'table' => 'base3system_sysalloc',
-											'field' => 'entry_id_2'
-										],
-										$entryId
-									]
-								]
-							]
-						]
-					]
-				];
-			}
-
 			$context['transaction_queries'][] = [
 				'type' => 'delete',
 				'table' => 'base3system_sysalloc',
-				'where' => [
-					'type' => 'op',
-					'operator' => 'OR',
-					'params' => $or
-				]
+				'where' => $this->relationCondition($entryId, $remove)
 			];
 		}
 
 		$add = $patch['addallocs'] ?? [];
 		if (!empty($add)) {
-			$values = [];
-			foreach ($add as $pair) {
-				$values[] = [
-					'entry_id_1' => $pair['entry_id_1'],
-					'entry_id_2' => $pair['entry_id_2']
+			$values = $this->missingAllocations($entryId, $add, $remove);
+			if ($values !== []) {
+				$context['transaction_queries'][] = [
+					'type' => 'insert',
+					'ignore' => true,
+					'table' => 'base3system_sysalloc',
+					'values' => $values
 				];
 			}
-
-			$context['transaction_queries'][] = [
-				'type' => 'insert',
-				'ignore' => true,
-				'table' => 'base3system_sysalloc',
-				'values' => $values
-			];
 		}
+	}
+
+	/**
+	 * Both stored orientations denote the same allocation. Select and remove
+	 * by the same native predicate, without transforming existing row IDs.
+	 * @param int $entryId Native source ID.
+	 * @param int[] $peerIds Nonempty list of native peer IDs.
+	 * @return array Structured DataHawk condition.
+	 */
+	private function relationCondition(int $entryId, array $peerIds): array {
+		$table = 'base3system_sysalloc';
+		$first = Q::field($table, 'entry_id_1');
+		$second = Q::field($table, 'entry_id_2');
+		return Q::op(
+			'OR',
+			Q::op('AND', Q::op('=', $first, $entryId), Q::op('IN', $second, ...$peerIds)),
+			Q::op('AND', Q::op('=', $second, $entryId), Q::op('IN', $first, ...$peerIds))
+		);
+	}
+
+	/**
+	 * Keep existing allocations (including legacy reverse rows) unchanged.
+	 * Runs in Memora's write transaction after both endpoint rows were locked
+	 * and source edit access was verified. The locking read observes current
+	 * rows even within an existing transaction snapshot. Remove-then-add
+	 * retains its established semantics for overlapping delta payloads.
+	 * @param int $entryId Native source ID.
+	 * @param array<int,array{entry_id_1:int,entry_id_2:int}> $add Canonical requested pairs.
+	 * @param int[] $remove Peers scheduled for removal in the same transaction.
+	 * @return array<int,array{entry_id_1:int,entry_id_2:int}> Only pairs requiring insertion.
+	 * @throws \RuntimeException On an untrustworthy native query result.
+	 */
+	private function missingAllocations(int $entryId, array $add, array $remove): array {
+		$values = [];
+		foreach ($add as $pair) {
+			$peerId = $pair['entry_id_1'] === $entryId ? $pair['entry_id_2'] : $pair['entry_id_1'];
+			$values[$peerId] = $pair;
+		}
+		$check = array_values(array_diff(array_keys($values), $remove));
+		if ($check === []) return array_values($values);
+
+		$table = 'base3system_sysalloc';
+		$result = $this->dataqueryservice->executeQuery([
+			'type' => 'select',
+			'table' => $table,
+			'fields' => [
+				['element' => Q::field($table, 'entry_id_1'), 'alias' => 'entry_id_1'],
+				['element' => Q::field($table, 'entry_id_2'), 'alias' => 'entry_id_2']
+			],
+			'where' => $this->relationCondition($entryId, $check),
+			'for_update' => true
+		]);
+		foreach ($result->rows as $row) {
+			$first = $row['entry_id_1'] ?? null;
+			$second = $row['entry_id_2'] ?? null;
+			if ((!is_int($first) && !is_string($first)) || !ctype_digit((string)$first)
+				|| (!is_int($second) && !is_string($second)) || !ctype_digit((string)$second)) {
+				throw new \RuntimeException('Invalid native allocation result.');
+			}
+			$first = (int)$first;
+			$second = (int)$second;
+			$peerId = $first === $entryId ? $second : ($second === $entryId ? $first : 0);
+			if (!in_array($peerId, $check, true)) throw new \RuntimeException('Unexpected native allocation result.');
+			unset($values[$peerId]);
+		}
+		return array_values($values);
 	}
 
 	public function afterUpdate(array $patch, array &$context): void {}

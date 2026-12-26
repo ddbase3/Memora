@@ -100,3 +100,16 @@ are unaffected; no irreversible full-person anonymization is claimed.
 ## Search index connection scope
 
 The existing search-index advisory lock is tied to one physical connection. Connection loss aborts the batch without replaying application statements. Search data, cursor storage, permissions, retention and recipients remain unchanged.
+
+
+## Existing allocation identities (5.1.3)
+
+A native allocation addition checks existing source/peer IDs in the current
+write transaction to avoid duplicating a relation when legacy rows are
+stored in reverse ID order. Existing allocation row IDs and associated
+data are preserved by repeated additions. Explicit removals and replacement
+retain their existing behavior. Pre-existing duplicate or self rows are
+not silently deleted or merged, and the obsolete connections counter is
+not recalculated. Native edit checks, existing audit and event behavior,
+stored data, recipients, retention and deletion policies are otherwise
+unchanged. No migration, new store or processing recipient is introduced.
