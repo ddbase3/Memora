@@ -113,3 +113,15 @@ not silently deleted or merged, and the obsolete connections counter is
 not recalculated. Native edit checks, existing audit and event behavior,
 stored data, recipients, retention and deletion policies are otherwise
 unchanged. No migration, new store or processing recipient is introduced.
+
+## Native entity pages (5.1.4)
+
+Existing authorization and profile predicates determine both the page and
+its distinct total. The requested type names are loaded from existing
+native descriptions for the authenticated actor's language and the native
+default language. Counts, labels, and peer identities remain resource
+data; do not make a failed or incomplete query appear as a successful
+empty result. No extra storage, grant, recipient, audit stream, transfer,
+or retention change. No historical allocations or connection counters
+are updated by these reads. Live access withdrawal, database isolation
+and performance remain deployment verification responsibilities.

@@ -33,72 +33,84 @@ class LoadNameExtension implements IMemoraQueryExtension, ISortable {
 	// Implementation of IMemoraQueryExtension
 
 	public function isApplicable(array $options): bool {
-		return !empty($options['loadname']);
+		return !empty($options['loadname']) || !empty($options['loadtypename']);
 	}
 
 	public function applyToQuery(array $query, array $options): array {
-		$name = [
-			'type' => 'fld',
-			'table' => 'base3system_sysname',
-			'field' => 'name',
-			'variant' => 'optional'
-		];
-		if (isset($options['name_lang_id'])) {
-			$lang = $options['name_lang_id'];
-			if (!is_int($lang) || $lang < 1) throw new \InvalidArgumentException('Invalid native name language.');
-			$name = $this->nameForLanguage($name, $lang, 'native_name_language');
-		} elseif (array_key_exists('specialsearch', $options) || !empty($options['localizedname'])) {
-			// Suggest uses the historic current-language/default-language precedence.
-			$userId = (int)($this->usermanager->getUser()?->id ?? 0);
-			$lang = SearchQueryLanguage::DEFAULT_ID;
-			if ($userId > 0) {
-				$table = 'base3system_sysuser';
-				$result = $this->dataqueryservice->executeQuery(
-					[
-						'type' => 'select',
-						'table' => $table,
-						'fields' => [
-							[
-								'element' => [
-									'type' => 'fld',
-									'table' => $table,
-									'field' => 'lang_id'
-								],
-								'alias' => 'lang_id'
-							]
-						],
-						'where' => [
-							'type' => 'op',
-							'operator' => '=',
-							'params' => [
-								['type' => 'fld', 'table' => $table, 'field' => 'id'],
-								$userId
-							]
-						]
-					]
-				);
-				$lang = (int)($result->rows[0]['lang_id'] ?? SearchQueryLanguage::DEFAULT_ID);
+		$localized = array_key_exists('specialsearch', $options) || !empty($options['localizedname']);
+		$lang = (($localized && !isset($options['name_lang_id'])) || !empty($options['loadtypename'])) ? $this->currentLanguage() : null;
+		if (!empty($options['loadname'])) {
+			$name = $this->nameField('base3system_sysname');
+			if (isset($options['name_lang_id'])) {
+				$explicit = $options['name_lang_id'];
+				if (!is_int($explicit) || $explicit < 1) throw new \InvalidArgumentException('Invalid native name language.');
+				$name = $this->nameForLanguage($name, $explicit, 'native_name_language');
+			} elseif ($localized) {
+				$name = $this->localizedName($name, $lang, 'suggest_name');
 			}
-			$name = [
-				'type' => 'fn',
-				'function' => 'COALESCE',
-				'params' => [
-					$this->nameForLanguage($name, $lang, 'suggest_name_current'),
-					$this->nameForLanguage(
-						$name,
-						SearchQueryLanguage::DEFAULT_ID,
-						'suggest_name_default'
-					)
-				]
+			$query['fields'][] = ['element' => $name, 'alias' => 'name'];
+		}
+		if (!empty($options['loadtypename'])) {
+			$query['fields'][] = [
+				'element' => $this->localizedName($this->nameField('base3system_systypedesc'), $lang, 'native_type_name'),
+				'alias' => 'typename'
 			];
 		}
-		$query['fields'][] = ['element' => $name, 'alias' => 'name'];
 		return $query;
 	}
 
 	public function processResult(array $rows, array $options): array {
 		// No postprocessing required for name loading
 		return $rows;
+	}
+
+	private function currentLanguage(): int {
+		$userId = (int)($this->usermanager->getUser()?->id ?? 0);
+		$lang = SearchQueryLanguage::DEFAULT_ID;
+		if ($userId > 0) {
+			$table = 'base3system_sysuser';
+			$result = $this->dataqueryservice->executeQuery(
+				[
+					'type' => 'select',
+					'table' => $table,
+					'fields' => [
+						[
+							'element' => [
+								'type' => 'fld',
+								'table' => $table,
+								'field' => 'lang_id'
+							],
+							'alias' => 'lang_id'
+						]
+					],
+					'where' => [
+						'type' => 'op',
+						'operator' => '=',
+						'params' => [
+							['type' => 'fld', 'table' => $table, 'field' => 'id'],
+							$userId
+						]
+					]
+				]
+			);
+			$lang = (int)($result->rows[0]['lang_id'] ?? SearchQueryLanguage::DEFAULT_ID);
+		}
+		return $lang;
+	}
+
+	private function nameField(string $table): array {
+		return ['type' => 'fld', 'table' => $table, 'field' => 'name', 'variant' => 'optional'];
+	}
+
+	private function localizedName(array $field, int $lang, string $alias): array {
+		return [
+			'type' => 'fn',
+			'function' => 'COALESCE',
+			'params' => [
+				$this->nameForLanguage($field, $lang, $alias . '_current'),
+				$this->nameForLanguage($field, SearchQueryLanguage::DEFAULT_ID, $alias . '_default')
+			]
+		];
 	}
 
 	private function nameForLanguage(array $name, int $lang, string $alias): array {

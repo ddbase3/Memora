@@ -2257,3 +2257,38 @@ SQLite fixture does not establish actual InnoDB lock behavior, concurrency
 with Oldservice or production access. In particular, test concurrent
 native additions in a disposable InnoDB copy before migration of Manager
 relation writes. No public test endpoint or new storage is introduced.
+
+## Native entity pages (5.1.4)
+
+Implements ResourceFoundation 5.1.0 `IEntityDataService::getEntriesPage`
+using the ordinary Memora selection, the existing query extensions and
+DataHawk connection/transaction behavior. The active profile is applied
+once; the same built query supplies both the distinct native ID count and
+the bounded page, excluding pagination and projection from the count. The
+existing bounded agent read count uses the same native count implementation.
+No unbounded entity fetch, secondary search index or alternate ACL path is
+introduced. Page limits are integers 1..100 (default 50); offset 0..10000000
+(default 0). The native ID is the final order tiebreaker. Inconsistent or
+unavailable page results fail explicitly. Snapshot behavior during
+concurrent changes is subject to the configured native database isolation.
+
+`loadtypename` requests the localized native type-description name from
+`base3system_systypedesc` through the existing name projection. It uses
+the trusted native user's current language, then the native default
+language, and returns null for a missing description instead of inventing
+an alias as a label. The current language lookup is shared with entry name
+loading. The existing `loadtype` alias projection is unchanged.
+
+Run the existing native integration fixtures:
+
+```sh
+php plugin/MissionBayXrm/test/Integration/NativeEntryPageSmoke.php
+php plugin/MissionBayXrm/test/Integration/XrmReadSmoke.php
+php plugin/Memora/test/Search/SearchQueryCompilerSmoke.php
+```
+
+The page smoke uses real DataHawk SQL compilation over the synthetic
+integration database: native group access, archive/profile/search filters,
+duplicate reverse allocations, localized names, three-page traversal,
+withdrawal, and failed/absent query extensions. Native live concurrency
+and database query plans are deployment checks.

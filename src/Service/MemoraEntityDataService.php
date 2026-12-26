@@ -52,6 +52,31 @@ class MemoraEntityDataService implements IMemoraEntryWriteService, IMemoraInvent
 		return $this->readEntries($this->applyProfileOptions($options), $this->getQueryExtensions());
 	}
 
+	public function getEntriesPage(array $options = []): array {
+		$limit = $options['limitcount'] ?? 50;
+		$offset = $options['limitoffset'] ?? 0;
+		if (!is_int($limit) || !is_int($offset)) throw new \InvalidArgumentException('Invalid page size or offset.');
+		$this->validatePage($limit, $offset);
+		$options['limitcount'] = $limit;
+		$options['limitoffset'] = $offset;
+		// Page and count use the same applied profile and native query selection.
+		return $this->dataqueryservice->runInTransaction(function() use ($options): array {
+			$options = $this->applyProfileOptions($options);
+			$extensions = $this->getReadQueryExtensions();
+			$query = $this->buildEntryQuery($options, $extensions);
+			$idField = Q::field(Q::ENTRY, 'id');
+			if (!in_array($idField, array_column($query['order_by'] ?? [], 'element'), true)) {
+				$query['order_by'][] = ['element' => $idField, 'direction' => 'ASC'];
+			}
+			$total = $this->countEntryQuery($query);
+			$items = $this->executeEntryQuery($query, $options, $extensions);
+			if (count($items) !== min($options['limitcount'], max(0, $total - $options['limitoffset']))) {
+				throw new \RuntimeException('Native page and total do not agree.');
+			}
+			return ['items' => $items, 'total' => $total];
+		});
+	}
+
 	public function getInventoryEntries(int $afterId, int $limit, ?array $types = null): array {
 		if ($afterId < 0 || $limit <= 0) throw new \InvalidArgumentException('Invalid inventory cursor or limit.');
 		if ($types !== null) {
@@ -175,7 +200,10 @@ class MemoraEntityDataService implements IMemoraEntryWriteService, IMemoraInvent
 	}
 
 	private function readEntries(array $options, array $extensions): array {
-		$query = $this->buildEntryQuery($options, $extensions);
+		return $this->executeEntryQuery($this->buildEntryQuery($options, $extensions), $options, $extensions);
+	}
+
+	private function executeEntryQuery(array $query, array $options, array $extensions): array {
 		$result = $this->dataqueryservice->executeQuery($query);
 		$rows = $result->rows ?? [];
 
@@ -198,6 +226,7 @@ class MemoraEntityDataService implements IMemoraEntryWriteService, IMemoraInvent
 			'AccessExtension',
 			'FilterByCustomSqlExtension',
 			'FilterByEntryExtension',
+			'FilterByAllocExtension',
 			'FilterByTypeExtension',
 			'FilterByModuleExtension',
 			'FilterByTagExtension',
@@ -352,7 +381,12 @@ class MemoraEntityDataService implements IMemoraEntryWriteService, IMemoraInvent
 
 	public function countReadEntries(array $criteria): int {
 		$builder = new EntryReadQuery(new EntryReadFields($this->dataqueryservice, $this->structure));
-		$query = $this->readableIds($builder, $criteria);
+		return $this->countEntryQuery($this->readableIds($builder, $criteria));
+	}
+
+	/** Counts the existing native selection before projection and pagination. */
+	private function countEntryQuery(array $query): int {
+		unset($query['order_by'], $query['limit'], $query['offset'], $query['group_by']);
 		$query['fields'] = [
 			[
 				'element' => Q::fn(
@@ -367,8 +401,10 @@ class MemoraEntityDataService implements IMemoraEntryWriteService, IMemoraInvent
 		];
 		unset($query['distinct']);
 		$rows = $this->dataqueryservice->executeQuery($query)->rows;
-		if (!isset($rows[0]['total']) || !is_numeric($rows[0]['total'])) throw new \RuntimeException('Count query returned no total.');
-		return (int)$rows[0]['total'];
+		$total = $rows[0]['total'] ?? null;
+		if (count($rows) !== 1 || (!is_int($total) && !is_string($total)) || !preg_match('/^(0|[1-9][0-9]*)$/D', (string)$total)
+			|| (string)(int)$total !== (string)$total) throw new \RuntimeException('Count query returned no valid total.');
+		return (int)$total;
 	}
 
 	public function aggregateReadEntries(
