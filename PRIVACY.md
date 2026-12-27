@@ -139,3 +139,15 @@ introduced. This does not alter historical logs, establish their accuracy,
 or prove deletion or retention compliance. The existing addLog operation
 and independent logging systems are not changed by this read-protection
 step. Review production access and retention in the actual deployment.
+
+## Activity author display name
+
+A permitted activity read can additionally return the current stored
+author fullname for the entry's log and comment rows. No login, email,
+credential, or unrelated account data is projected. A missing author
+record leaves the name null and does not delete or hide the historical row.
+A changed account name is not an immutable historical name snapshot.
+The existing entry access decision is applied before the same query;
+no additional recipient, database field, retention, or deletion process
+is introduced. Verify actual actor permissions and data minimization
+on the deployed XRM transport.

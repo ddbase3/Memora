@@ -55,7 +55,7 @@ final class MemoraActivityServiceTest extends TestCase {
 
 			self::assertSame($rows, $service->$method('22', ['limit' => 4]));
 			try {
-				$service->$method(22);
+				$service->$method(22, ['loadfullname' => true]);
 				self::fail('Revoked activity permission was accepted.');
 			} catch (AccessDeniedException $exception) {
 				self::assertSame('Entry activity read denied.', $exception->getMessage());
@@ -81,6 +81,61 @@ final class MemoraActivityServiceTest extends TestCase {
 					self::assertSame('Entry activity read denied.', $exception->getMessage());
 				}
 			}
+		}
+	}
+
+	public function testAuthorProjectionIsOptionalAndPreservesNativeQueryOptions(): void {
+		foreach (['getLogs' => 'base3system_syslog', 'getComments' => 'base3system_syscomment'] as $method => $table) {
+			$queries = [];
+			$rows = [['id' => 6, 'user_id' => 42, 'fullname' => 'Synthetic author'],
+				['id' => 7, 'user_id' => 999, 'fullname' => null]];
+			$query = $this->createMock(IMemoraQueryService::class);
+			$query->expects(self::exactly(2))->method('executeQuery')->willReturnCallback(
+				static function(array $request) use (&$queries, $rows): QueryResult {
+					$queries[] = $request;
+					return new QueryResult([], count($queries) === 1 ? $rows : []);
+				}
+			);
+			$authorization = $this->createStub(IAuthorizationService::class);
+			$authorization->method('decide')->willReturn(AuthorizationDecision::allow());
+			$service = new MemoraActivityService(
+				$query, $this->createStub(IUsermanager::class),
+				$this->createStub(IMemoraEntryWriteService::class), $authorization
+			);
+
+			$options = ['limit' => 2, 'reverse' => true];
+			if ($method === 'getComments') $options['parent_id'] = 5;
+			self::assertSame($rows, $service->$method(22, $options + ['loadfullname' => true]));
+			self::assertSame([], $service->$method(22, $options));
+			$projected = $queries[0];
+			$base = $queries[1];
+			self::assertSame($table, $projected['table']);
+			self::assertSame(2, $projected['limit']);
+			self::assertSame(
+				[
+					['element' => ['type' => 'fld', 'table' => $table, 'field' => 'datetime'], 'direction' => 'DESC'],
+					['element' => ['type' => 'fld', 'table' => $table, 'field' => 'id'], 'direction' => 'DESC']
+				],
+				$projected['order_by']
+			);
+			self::assertSame(
+				[
+					'element' => ['type' => 'fld', 'table' => 'base3system_sysuser', 'field' => 'fullname', 'variant' => 'optional'],
+					'alias' => 'fullname'
+				],
+				array_pop($projected['fields'])
+			);
+			self::assertSame(
+				$method === 'getLogs' ? ['id', 'entry_id', 'user_id', 'action', 'datetime']
+					: ['id', 'parent_id', 'entry_id', 'comment', 'user_id', 'datetime'],
+				array_column($base['fields'], 'alias')
+			);
+			if ($method === 'getComments') {
+				self::assertSame('AND', $base['where']['operator']);
+				self::assertSame('parent_id', $base['where']['params'][1]['params'][0]['field']);
+				self::assertSame(5, $base['where']['params'][1]['params'][1]);
+			}
+			self::assertSame($base, $projected);
 		}
 	}
 

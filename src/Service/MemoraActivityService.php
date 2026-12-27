@@ -41,7 +41,7 @@ class MemoraActivityService extends AbstractMemoraTableService implements IEntit
 	/**
 	 * Read native entry logs only for the current actor with entry/view.
 	 * @param int|string $entryId Native entry identifier.
-	 * @param array<string,mixed> $options Existing query options.
+	 * @param array<string,mixed> $options Existing query options; loadfullname=true includes the nullable stored author name.
 	 * @return array<int,array<string,mixed>> Matching activity rows.
 	 * @throws AccessDeniedException No explicit native view permission.
 	 * @throws \InvalidArgumentException Invalid entry identifier.
@@ -50,15 +50,11 @@ class MemoraActivityService extends AbstractMemoraTableService implements IEntit
 	public function getLogs(int|string $entryId, array $options = []): array {
 		$entryId = $this->requireId($entryId, 'entry');
 		$this->requireEntryView($entryId);
-		$limit = isset($options['limit']) ? max(1, (int)$options['limit']) : null;
-		$direction = !empty($options['reverse']) ? 'DESC' : 'ASC';
-
-		return $this->fetchRows(
+		return $this->readActivityRows(
 			'base3system_syslog',
 			['id', 'entry_id', 'user_id', 'action', 'datetime'],
 			$this->eq('base3system_syslog', 'entry_id', $entryId),
-			[['element' => $this->fld('base3system_syslog', 'datetime'), 'direction' => $direction]],
-			$limit
+			$options
 		);
 	}
 
@@ -83,7 +79,7 @@ class MemoraActivityService extends AbstractMemoraTableService implements IEntit
 	/**
 	 * Read native entry comments only for the current actor with entry/view.
 	 * @param int|string $entryId Native entry identifier.
-	 * @param array<string,mixed> $options Existing query options.
+	 * @param array<string,mixed> $options Existing query options; loadfullname=true includes the nullable stored author name.
 	 * @return array<int,array<string,mixed>> Matching activity rows.
 	 * @throws AccessDeniedException No explicit native view permission.
 	 * @throws \InvalidArgumentException Invalid entry identifier.
@@ -101,15 +97,11 @@ class MemoraActivityService extends AbstractMemoraTableService implements IEntit
 			}
 		}
 
-		$limit = isset($options['limit']) ? max(1, (int)$options['limit']) : null;
-		$direction = !empty($options['reverse']) ? 'DESC' : 'ASC';
-
-		return $this->fetchRows(
+		return $this->readActivityRows(
 			'base3system_syscomment',
 			['id', 'parent_id', 'entry_id', 'comment', 'user_id', 'datetime'],
 			$this->and($where),
-			[['element' => $this->fld('base3system_syscomment', 'datetime'), 'direction' => $direction]],
-			$limit
+			$options
 		);
 	}
 
@@ -222,6 +214,43 @@ class MemoraActivityService extends AbstractMemoraTableService implements IEntit
 		);
 		if (!$row) throw new \RuntimeException('Comment not available.');
 		return $row;
+	}
+
+	/**
+	 * Read already authorized activity rows using the declared native schema.
+	 * The optional author projection is a LEFT JOIN: historical rows survive
+	 * missing accounts and only the stored fullname is projected.
+	 * @param string $table Native activity table.
+	 * @param string[] $fields Existing activity fields.
+	 * @param array $where Existing entry/parent predicate.
+	 * @param array $options Existing activity read options.
+	 * @return array<int,array<string,mixed>> Activity rows, with optional nullable fullname.
+	 */
+	private function readActivityRows(string $table, array $fields, array $where, array $options): array {
+		$direction = !empty($options['reverse']) ? 'DESC' : 'ASC';
+		$query = [
+			'type' => 'select',
+			'table' => $table,
+			'fields' => $this->fields($table, $fields),
+			'where' => $where,
+			'order_by' => [
+				['element' => $this->fld($table, 'datetime'), 'direction' => $direction],
+				['element' => $this->fld($table, 'id'), 'direction' => $direction]
+			]
+		];
+		if (isset($options['limit'])) $query['limit'] = max(1, (int)$options['limit']);
+		if (($options['loadfullname'] ?? false) === true) {
+			$query['fields'][] = [
+				'element' => [
+					'type' => 'fld',
+					'table' => 'base3system_sysuser',
+					'field' => 'fullname',
+					'variant' => 'optional'
+				],
+				'alias' => 'fullname'
+			];
+		}
+		return $this->execute($query)->rows;
 	}
 
 	/** Require an explicit decision at the native entry resource boundary. */

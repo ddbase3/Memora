@@ -2312,3 +2312,16 @@ Manager activity dialogs or change the separately existing addLog method.
 Run the MemoraActivityServiceTest and MissionBayXrm native read/write
 smokes. The write smoke uses synthetic actor changes and native access
 rows to exercise owner, visitor, unrelated user and revocation behavior.
+
+## Native activity author projection (5.1.6)
+
+Both existing activity reads accept `['loadfullname' => true]` after
+the native entry/view decision. The result adds only the current stored
+author fullname, nullable when the author record is absent. The native
+schema's optional join preserves historical activity without author
+accounts. Default row fields, parent filtering and limits are retained.
+Datetime and row ID determine order, both reversed with `reverse`.
+No extra user-directory request, grant, schema change or write is needed.
+
+This release uses ResourceFoundation 5.1.1. Verify the unit test and
+MissionBayXrm native write smoke before rolling out consumers.
