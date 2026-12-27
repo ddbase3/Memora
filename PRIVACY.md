@@ -162,3 +162,7 @@ remain absent; no identity substitution or history repair is performed.
 The operation does not create records, add recipients or alter retention,
 erasure, audit history or access grants. Existing native schema, database,
 backups and deployment-specific logging/retention obligations remain in place.
+
+## Native account address correction
+
+Verification metadata is removed with a changed or erased email so a distinct address cannot inherit proof. Existing anonymization and references are preserved.

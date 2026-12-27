@@ -26,7 +26,7 @@ use RuntimeException;
 final class MemoraAccountService extends AbstractMemoraTableService {
 
 	private const TABLE = 'base3system_sysuser';
-	private const FIELDS = ['id', 'name', 'fullname', 'email', 'lang_id', 'mode'];
+	private const FIELDS = ['id', 'name', 'fullname', 'email', 'lang_id', 'mode', 'email_verified_at'];
 	private const INVALID_PASSWORD = '!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!';
 
 	/**
@@ -54,7 +54,7 @@ final class MemoraAccountService extends AbstractMemoraTableService {
 			$row = $this->lockAccount($id);
 			$alias = 'anon-' . $id;
 			$mode = Base3SystemUsermanager::MODE_ANONYMIZED;
-			$values = ['name' => $alias, 'fullname' => $alias, 'email' => '', 'mode' => $mode];
+			$values = ['name' => $alias, 'fullname' => $alias, 'email' => '', 'mode' => $mode, 'email_verified_at' => null];
 			// A repeated operation must identify the same retired row and never overwrite
 			// a different account. The password cannot match any hexadecimal MD5 digest.
 			if ((int)$row['mode'] === $mode) {
@@ -62,7 +62,7 @@ final class MemoraAccountService extends AbstractMemoraTableService {
 				$this->verifyInvalidatedPassword($id);
 				return;
 			}
-			if (!in_array((int)$row['mode'], [0, 1, 2], true)) {
+			if (!in_array((int)$row['mode'], [0, 1, 2, Base3SystemUsermanager::MODE_PENDING], true)) {
 				throw new RuntimeException('Unknown native account mode.');
 			}
 			$collision = $this->execute(
@@ -125,8 +125,9 @@ final class MemoraAccountService extends AbstractMemoraTableService {
 				) => $value !== (string)$row[$key],
 				ARRAY_FILTER_USE_BOTH
 			);
+			if (array_key_exists('email', $changed)) $changed['email_verified_at'] = null;
 			if ($changed) $this->write($id, $changed);
-			$this->verifyValues($this->lockAccount($id), $values);
+			$this->verifyValues($this->lockAccount($id), $values + (array_key_exists('email', $changed) ? ['email_verified_at'=>null] : []));
 		}
 		);
 	}

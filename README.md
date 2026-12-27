@@ -2353,3 +2353,7 @@ Run `test/Service/MemoraActivityServiceTest.php` and the existing MissionBayXrm
 native read/write smokes. The synthetic write fixture exercises the actual
 DataHawk query compiler, missing authors, equal timestamps, ignored reads,
 authorization and its withdrawal, count changes and query failures.
+
+## Native account address correction
+
+Rectification of a changed email and anonymization clear the native verification timestamp in the same account write. Pending registrations can be anonymized. The Core native account migration owns the column.

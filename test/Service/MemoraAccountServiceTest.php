@@ -32,7 +32,8 @@ final class MemoraAccountServiceTest extends TestCase {
 			'fullname' => 'Demo User',
 			'email' => 'demo@example.test',
 			'lang_id' => 1,
-			'mode' => 2
+			'mode' => 2,
+			'email_verified_at' => '2026-01-01 10:00:00'
 		];
 		$updates = 0;
 		$inTransaction = false;
@@ -81,6 +82,7 @@ final class MemoraAccountServiceTest extends TestCase {
 						'fullname',
 						'email',
 						'mode',
+						'email_verified_at',
 						'password'
 					],
 					array_keys($request['set'])
@@ -100,6 +102,7 @@ final class MemoraAccountServiceTest extends TestCase {
 		self::assertSame('anon-42', $row['fullname']);
 		self::assertSame('', $row['email']);
 		self::assertSame(3, $row['mode']);
+		self::assertNull($row['email_verified_at']);
 	}
 
 	public function testRetiredAccountWithUnverifiedPasswordIsNotSuccessful(): void {
@@ -121,7 +124,8 @@ final class MemoraAccountServiceTest extends TestCase {
 						'fullname' => 'anon-42',
 						'email' => '',
 						'lang_id' => 1,
-						'mode' => 3
+						'mode' => 3,
+						'email_verified_at' => null
 					]
 				]
 			);
@@ -152,7 +156,8 @@ final class MemoraAccountServiceTest extends TestCase {
 						'fullname' => 'Demo',
 						'email' => '',
 						'lang_id' => 1,
-						'mode' => 1
+						'mode' => 1,
+						'email_verified_at' => null
 					]
 				]
 			),
