@@ -166,3 +166,7 @@ backups and deployment-specific logging/retention obligations remain in place.
 ## Native account address correction
 
 Verification metadata is removed with a changed or erased email so a distinct address cannot inherit proof. Existing anonymization and references are preserved.
+
+## Native factor erasure
+
+The optional encrypted factor record and all recovery digests are removed during anonymization. A private locked projection verifies erasure; normal account projections never return factor data.

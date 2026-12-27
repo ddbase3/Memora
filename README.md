@@ -2357,3 +2357,7 @@ authorization and its withdrawal, count changes and query failures.
 ## Native account address correction
 
 Rectification of a changed email and anonymization clear the native verification timestamp in the same account write. Pending registrations can be anonymized. The Core native account migration owns the column.
+
+## Native factor erasure
+
+Anonymizing the native account clears account_security in the same row transaction as the native identity and password invalidation. The public account projection is unchanged. This depends on Core native schema migration 003.

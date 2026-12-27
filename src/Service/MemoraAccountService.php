@@ -54,7 +54,7 @@ final class MemoraAccountService extends AbstractMemoraTableService {
 			$row = $this->lockAccount($id);
 			$alias = 'anon-' . $id;
 			$mode = Base3SystemUsermanager::MODE_ANONYMIZED;
-			$values = ['name' => $alias, 'fullname' => $alias, 'email' => '', 'mode' => $mode, 'email_verified_at' => null];
+			$values = ['name' => $alias, 'fullname' => $alias, 'email' => '', 'mode' => $mode, 'email_verified_at' => null, 'account_security' => null];
 			// A repeated operation must identify the same retired row and never overwrite
 			// a different account. The password cannot match any hexadecimal MD5 digest.
 			if ((int)$row['mode'] === $mode) {
@@ -141,7 +141,7 @@ final class MemoraAccountService extends AbstractMemoraTableService {
 			[
 				'type' => 'select',
 				'table' => self::TABLE,
-				'fields' => $this->fields(self::TABLE, self::FIELDS),
+				'fields' => $this->fields(self::TABLE, [...self::FIELDS, 'account_security']),
 				'where' => $this->eq(self::TABLE, 'id', $id),
 				'for_update' => true
 			]
