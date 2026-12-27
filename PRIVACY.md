@@ -151,3 +151,14 @@ The existing entry access decision is applied before the same query;
 no additional recipient, database field, retention, or deletion process
 is introduced. Verify actual actor permissions and data minimization
 on the deployed XRM transport.
+
+## Bounded native activity summary (5.1.7)
+
+The existing native entry/view decision protects the summary. Memora reads
+only two log projections (activity time and nullable stored author name) and
+an aggregate count of the entry's comments. Comment text, log action lists
+and native author IDs are not returned. Missing historical author records
+remain absent; no identity substitution or history repair is performed.
+The operation does not create records, add recipients or alter retention,
+erasure, audit history or access grants. Existing native schema, database,
+backups and deployment-specific logging/retention obligations remain in place.

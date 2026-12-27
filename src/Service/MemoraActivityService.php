@@ -25,6 +25,7 @@ use Base3\CoreFoundation\Usermanager\Permission;
 use Base3\Memora\Api\IMemoraEntryWriteService;
 use Base3\ResourceFoundation\Exception\AccessDeniedException;
 use Base3\Memora\Api\IMemoraQueryService;
+use Base3\Memora\Query\EntryQueryExpression as Q;
 use Base3\ResourceFoundation\Api\IEntityActivityService;
 
 class MemoraActivityService extends AbstractMemoraTableService implements IEntityActivityService {
@@ -56,6 +57,61 @@ class MemoraActivityService extends AbstractMemoraTableService implements IEntit
 			$this->eq('base3system_syslog', 'entry_id', $entryId),
 			$options
 		);
+	}
+
+	public function getActivitySummary(int|string $entryId): array {
+		$id = $this->requireId($entryId, 'entry');
+		$this->requireEntryView($id);
+		$table = 'base3system_syslog';
+		$entry = $this->eq($table, 'entry_id', $id);
+		$options = ['limit' => 1, 'loadfullname' => true];
+		$created = $this->readActivityRows(
+			$table,
+			['datetime'],
+			$this->and([$entry, $this->eq($table, 'action', 'new')]),
+			$options
+		);
+		$lastchanged = $this->readActivityRows(
+			$table,
+			['datetime'],
+			$this->and([$entry, Q::op('!=', Q::utf8($this->fld($table, 'action')), Q::text('read'))]),
+			$options + ['reverse' => true]
+		);
+		$comments = 'base3system_syscomment';
+		$count = $this->execute([
+			'type' => 'select',
+			'table' => $comments,
+			'fields' => [['element' => Q::fn('COUNT', $this->fld($comments, 'id')), 'alias' => 'total']],
+			'where' => $this->eq($comments, 'entry_id', $id)
+		])->rows;
+		$total = $count[0]['total'] ?? null;
+		if (count($count) !== 1 || (!is_int($total) && !is_string($total))
+			|| !preg_match('/^(0|[1-9][0-9]*)$/D', (string)$total)
+			|| (string)(int)$total !== (string)$total) {
+			throw new \RuntimeException('Activity count query returned no valid total.');
+		}
+		return [
+			'entry_id' => $entryId,
+			'comment_count' => (int)$total,
+			'created' => $this->summaryLog($created),
+			'lastchanged' => $this->summaryLog($lastchanged)
+		];
+	}
+
+	/**
+	 * Validate the single projected native row, or confirm that no row exists.
+	 * @return ?array{datetime:string,fullname:?string}
+	 * @throws \RuntimeException If the native projection was not confirmed.
+	 */
+	private function summaryLog(array $rows): ?array {
+		if ($rows === []) return null;
+		$row = $rows[0] ?? null;
+		if (count($rows) !== 1 || !is_array($row) || !is_string($row['datetime'] ?? null)
+			|| $row['datetime'] === '' || !array_key_exists('fullname', $row)
+			|| ($row['fullname'] !== null && !is_string($row['fullname']))) {
+			throw new \RuntimeException('Activity summary log projection was not confirmed.');
+		}
+		return ['datetime' => $row['datetime'], 'fullname' => $row['fullname']];
 	}
 
 	public function addLog(int|string $entryId, string $action, ?int $userId = null): void {

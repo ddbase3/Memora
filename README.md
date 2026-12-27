@@ -2325,3 +2325,31 @@ No extra user-directory request, grant, schema change or write is needed.
 
 This release uses ResourceFoundation 5.1.1. Verify the unit test and
 MissionBayXrm native write smoke before rolling out consumers.
+
+## Bounded native activity summary (5.1.7)
+
+`MemoraActivityService::getActivitySummary` implements ResourceFoundation
+5.1.2 using the same native entry/view decision as activity lists. It reuses
+`readActivityRows` with the native entry predicate, a `new` action filter,
+and a non-`read` action filter respectively. Each log query selects only
+`datetime` and the nullable `fullname`, orders by datetime and log ID and
+limits to one row. The count query counts all comment IDs for that entry,
+including replies, without selecting their bodies or joining users. A
+missing creation or change log is null; base entry timestamps are not
+substituted. Any unconfirmed database query fails the whole result. No
+schema, data mutation, additional audit writer or credential grant is added.
+The three reads are not a transactional snapshot; concurrent native changes
+may appear in a later refresh.
+
+The supplied live XRM definition of `base3system_syslog` declares the
+`entry_log (entry_id)` index and `action` as a non-null SET containing
+new, change, rename, del, archive, unarchive and read. The supplied
+`base3system_syscomment` definition has `entry_comment (entry_id)` and
+nullable parent_id. Both predicates can therefore use an existing entry
+index. No index migration is included; inspect the actual execution plan
+and response latency on representative entries before the consumer rollout.
+
+Run `test/Service/MemoraActivityServiceTest.php` and the existing MissionBayXrm
+native read/write smokes. The synthetic write fixture exercises the actual
+DataHawk query compiler, missing authors, equal timestamps, ignored reads,
+authorization and its withdrawal, count changes and query failures.

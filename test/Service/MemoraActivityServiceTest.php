@@ -23,6 +23,7 @@ use Base3\CoreFoundation\Authorization\Dto\AuthorizationRequest;
 use Base3\CoreFoundation\Usermanager\Api\IUsermanager;
 use Base3\Memora\Api\IMemoraEntryWriteService;
 use Base3\Memora\Api\IMemoraQueryService;
+use Base3\Memora\Query\EntryQueryExpression as Q;
 use Base3\Memora\Service\MemoraActivityService;
 use Base3\ResourceFoundation\Dto\QueryResult;
 use Base3\ResourceFoundation\Exception\AccessDeniedException;
@@ -136,6 +137,102 @@ final class MemoraActivityServiceTest extends TestCase {
 				self::assertSame(5, $base['where']['params'][1]['params'][1]);
 			}
 			self::assertSame($base, $projected);
+		}
+	}
+
+	public function testSummaryIsBoundedToTwoLogProjectionsAndOneCount(): void {
+		$created = ['datetime' => '2025-01-02 12:00:00', 'fullname' => null];
+		$changed = ['datetime' => '2025-05-01 12:00:00', 'fullname' => 'Synthetic author'];
+		$queries = [];
+		$query = $this->createMock(IMemoraQueryService::class);
+		$query->expects(self::exactly(3))->method('executeQuery')->willReturnCallback(
+			static function(array $request) use (&$queries, $created, $changed): QueryResult {
+				$queries[] = $request;
+				return new QueryResult([], match (count($queries)) {
+					1 => [$created], 2 => [$changed], 3 => [['total' => '12']]
+				});
+			}
+		);
+		$authorization = $this->createMock(IAuthorizationService::class);
+		$authorization->expects(self::exactly(2))->method('decide')->with(self::callback(
+			static fn(AuthorizationRequest $request): bool => $request->authority === 'xrm'
+				&& $request->permission->scope === 'entry' && $request->permission->permission === 'view'
+				&& $request->resource?->authority === 'xrm' && $request->resource?->type === 'entry'
+				&& $request->resource?->id === 22 && $request->subject === null && $request->onBehalfOf === null
+		))->willReturnOnConsecutiveCalls(AuthorizationDecision::allow(), AuthorizationDecision::deny());
+		$service = new MemoraActivityService($query, $this->createStub(IUsermanager::class),
+			$this->createStub(IMemoraEntryWriteService::class), $authorization);
+		self::assertSame(['entry_id' => '22', 'comment_count' => 12, 'created' => $created, 'lastchanged' => $changed],
+			$service->getActivitySummary('22'));
+		$logs = 'base3system_syslog';
+		$comments = 'base3system_syscomment';
+		foreach ([$queries[0], $queries[1]] as $i => $request) {
+			self::assertSame($logs, $request['table']);
+			self::assertSame('select', $request['type']);
+			self::assertSame(1, $request['limit']);
+			self::assertSame(['datetime', 'fullname'], array_column($request['fields'], 'alias'));
+			self::assertSame('optional', $request['fields'][1]['element']['variant']);
+			self::assertSame('base3system_sysuser', $request['fields'][1]['element']['table']);
+			self::assertSame(['datetime', 'id'], array_column(array_column($request['order_by'], 'element'), 'field'));
+			self::assertSame($i === 0 ? ['ASC', 'ASC'] : ['DESC', 'DESC'], array_column($request['order_by'], 'direction'));
+			self::assertSame(Q::op('AND', Q::op('=', Q::field($logs, 'entry_id'), 22),
+				$i === 0 ? Q::textEquals(Q::field($logs, 'action'), 'new')
+					: Q::op('!=', Q::utf8(Q::field($logs, 'action')), Q::text('read'))), $request['where']);
+		}
+		self::assertSame([
+			'type' => 'select', 'table' => $comments,
+			'fields' => [['element' => Q::fn('COUNT', Q::field($comments, 'id')), 'alias' => 'total']],
+			'where' => Q::op('=', Q::field($comments, 'entry_id'), 22)
+		], $queries[2]);
+		$this->expectException(AccessDeniedException::class);
+		$service->getActivitySummary(22);
+	}
+
+	public function testIndeterminateSummaryDoesNotExecuteAnyActivityQuery(): void {
+		$query = $this->createMock(IMemoraQueryService::class);
+		$query->expects(self::never())->method('executeQuery');
+		$authorization = $this->createStub(IAuthorizationService::class);
+		$authorization->method('decide')->willReturn(AuthorizationDecision::indeterminate());
+		$service = new MemoraActivityService($query, $this->createStub(IUsermanager::class),
+			$this->createStub(IMemoraEntryWriteService::class), $authorization);
+		$this->expectException(AccessDeniedException::class);
+		$service->getActivitySummary(22);
+	}
+
+	public function testSummaryConfirmsZeroAndAbsentLogsWithoutInventingTimestamps(): void {
+		$query = $this->createMock(IMemoraQueryService::class);
+		$query->expects(self::exactly(3))->method('executeQuery')->willReturnOnConsecutiveCalls(
+			new QueryResult([], []), new QueryResult([], []), new QueryResult([], [['total' => 0]])
+		);
+		$authorization = $this->createStub(IAuthorizationService::class);
+		$authorization->method('decide')->willReturn(AuthorizationDecision::allow());
+		$service = new MemoraActivityService($query, $this->createStub(IUsermanager::class),
+			$this->createStub(IMemoraEntryWriteService::class), $authorization);
+		self::assertSame(['entry_id' => 22, 'comment_count' => 0, 'created' => null, 'lastchanged' => null],
+			$service->getActivitySummary(22));
+	}
+
+	public function testSummaryRejectsMissingAndInvalidTotalsAndLogRows(): void {
+		foreach ([
+			[[], [], []], [[], [], [['total' => -1]]], [[], [], [['total' => 'unknown']]],
+			[[], [], [['total' => 0], ['total' => 1]]],
+			[[['datetime' => '2025-01-01']], [], [['total' => 0]]],
+			[[], [['datetime' => '2025-01-01', 'fullname' => false]], [['total' => 0]]]
+		] as $responses) {
+			$query = $this->createMock(IMemoraQueryService::class);
+			$query->expects(self::exactly(3))->method('executeQuery')->willReturnOnConsecutiveCalls(
+				...array_map(static fn(array $rows): QueryResult => new QueryResult([], $rows), $responses)
+			);
+			$authorization = $this->createStub(IAuthorizationService::class);
+			$authorization->method('decide')->willReturn(AuthorizationDecision::allow());
+			$service = new MemoraActivityService($query, $this->createStub(IUsermanager::class),
+				$this->createStub(IMemoraEntryWriteService::class), $authorization);
+			try {
+				$service->getActivitySummary(22);
+				self::fail('Unconfirmed summary accepted.');
+			} catch (\RuntimeException $exception) {
+				self::assertNotSame('', $exception->getMessage());
+			}
 		}
 	}
 
