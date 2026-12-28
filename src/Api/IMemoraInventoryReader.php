@@ -17,46 +17,10 @@
 
 namespace Base3\Memora\Api;
 
+use Base3\ResourceFoundation\Api\IEntityInventoryReader;
+
 /**
- * Server-internal native inventory snapshots for background index maintenance.
- * Unlike interactive entity queries, these fixed read operations are independent
- * of the current user's profile and ACL. They are not an authorization decision,
- * must not be exposed through a request or agent tool, and grant no user rights.
- * The indexing integration must preserve the native ACL and authorize retrieval.
+ * @deprecated Use IEntityInventoryReader at the ResourceFoundation boundary.
+ * Existing Memora implementations and callers retain this interface.
  */
-interface IMemoraInventoryReader {
-
-	/**
-	 * Lists a complete bounded page of local content entries, including archived entries.
-	 * Native XRM reference placeholders (type_id = 1) are excluded before pagination.
-	 * @param int $afterId Exclusive nonnegative native ID cursor.
-	 * @param int $limit Positive maximum page size.
-	 * @param string[]|null $types Native type aliases restricted before the page limit.
-	 * Null means all types; an empty list explicitly selects none.
-	 * @return array[] Native entry identity and type rows, in ascending ID order.
-	 * @throws \Throwable On invalid input or failed query; never return an empty failed page.
-	 * @sideEffect Read-only native storage access.
-	 */
-	public function getInventoryEntries(int $afterId, int $limit, ?array $types = null): array;
-
-	/**
-	 * Reads the current native entry, without applying interactive user visibility.
-	 * @param int $id Positive native entry ID.
-	 * @param bool $withPayload Whether to include the native data and name.
-	 * @return array|null Current local content entry, or null if absent or a native
-	 * reference placeholder (type_id = 1), which has no local content to index.
-	 * @throws \Throwable On invalid input or read failure.
-	 * @sideEffect Read-only native storage access.
-	 */
-	public function getInventoryEntry(int $id, bool $withPayload = false): ?array;
-
-	/**
-	 * Resolves existing native entries by exact IDs for relation metadata.
-	 * Includes reference placeholders (type_id = 1) to preserve their UUIDs.
-	 * @param int[] $ids Positive native IDs; empty list returns an empty result.
-	 * @return array[] Native identity and type rows for the requested IDs.
-	 * @throws \Throwable On invalid input or read failure.
-	 * @sideEffect Read-only native storage access.
-	 */
-	public function getInventoryEntriesByIds(array $ids): array;
-}
+interface IMemoraInventoryReader extends IEntityInventoryReader {}

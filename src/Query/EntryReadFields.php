@@ -20,15 +20,16 @@ namespace Base3\Memora\Query;
 use Base3\Memora\Api\IMemoraQueryService;
 use Base3\ResourceFoundation\Api\IEntityStructureService;
 use Base3\ResourceFoundation\Dto\FieldMetadata;
+use Base3\ResourceFoundation\Model\EntityFieldPolicy;
 
 /**
  * Defines the readable field vocabulary from the installed native schema.
  */
 final class EntryReadFields {
 
-	public const TEXT_TYPES = ['string', 'text', 'varchar', 'char'];
-	public const NUMERIC_TYPES = ['integer', 'int', 'float', 'double', 'decimal', 'number'];
-	public const DATE_TYPES = ['date', 'datetime', 'timestamp', 'time'];
+	public const TEXT_TYPES = EntityFieldPolicy::TEXT_TYPES;
+	public const NUMERIC_TYPES = EntityFieldPolicy::NUMERIC_TYPES;
+	public const DATE_TYPES = EntityFieldPolicy::DATE_TYPES;
 
 	private array $definitions = [];
 	private ?array $typeRows = null;
@@ -185,7 +186,7 @@ final class EntryReadFields {
 	}
 
 	public static function allowedMetadataKey(string $name): bool {
-		return preg_match('/password|passwd|secret|token|private.?key|credential|api.?key/i', $name) !== 1;
+		return EntityFieldPolicy::allowedMetadataKey($name);
 	}
 
 	/**
@@ -200,7 +201,7 @@ final class EntryReadFields {
 					'LOWER',
 					EntryQueryExpression::utf8($field)
 				),
-				EntryQueryExpression::text('password|passwd|secret|token|private.?key|credential|api.?key')
+				EntryQueryExpression::text(EntityFieldPolicy::PROTECTED_METADATA_KEY_PATTERN)
 			),
 			0
 		);
@@ -218,12 +219,6 @@ final class EntryReadFields {
 	}
 
 	public static function redactJson(mixed $value): mixed {
-		if (is_object($value) || (is_array($value) && !array_is_list($value))) {
-			$out = new \stdClass();
-			foreach ((array)$value as $key => $child) if (self::allowedMetadataKey((string)$key)) $out->{(string)$key} = self::redactJson($child);
-			return $out;
-		}
-		if (is_array($value)) return array_map([self::class, 'redactJson'], $value);
-		return is_scalar($value) || $value === null ? $value : null;
+		return EntityFieldPolicy::redactJson($value);
 	}
 }

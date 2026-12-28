@@ -17,12 +17,10 @@
 
 namespace Base3\Memora\Api;
 
+use Base3\ResourceFoundation\Api\IEntityTypeCatalog;
+
 /**
- * Registered native type descriptions, not an alternative type registry.
+ * @deprecated Use IEntityTypeCatalog at the ResourceFoundation boundary.
+ * Existing Memora implementations and callers retain this interface.
  */
-interface IMemoraTypeCatalog {
-	/**
-	 * @return array<int,array{type_id:int|string,lang_id:int|string,name:string,description:string|null}> Installed localized type descriptions. No writes.
-	 */
-	public function getTypeDescriptions(): array;
-}
+interface IMemoraTypeCatalog extends IEntityTypeCatalog {}

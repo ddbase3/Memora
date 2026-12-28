@@ -170,3 +170,11 @@ Verification metadata is removed with a changed or erased email so a distinct ad
 ## Native factor erasure
 
 The optional encrypted factor record and all recovery digests are removed during anonymization. A private locked projection verifies erasure; normal account projections never return factor data.
+
+## Shared capability boundary
+
+The existing services and their native authorization, transactions, storage,
+retention and erasure remain unchanged. Internal inventory and grant snapshots
+are not remote APIs. Existing committed-change notifications use the same event
+and native entry identities, with an explicit source identifier. No new
+processing recipients, credential grants, storage or migration are introduced.

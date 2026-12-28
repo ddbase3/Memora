@@ -35,14 +35,22 @@ use Base3\Memora\Api\IMemoraQueryCompiler;
 use Base3\Memora\Api\IMemoraQuerySchemaProvider;
 use Base3\Memora\Api\IMemoraQueryService;
 use Base3\Memora\Api\IMemoraInventoryReader;
+use Base3\ResourceFoundation\Api\IEntityInventoryReader;
 use Base3\Memora\Api\IMemoraEntryReadService;
+use Base3\ResourceFoundation\Api\IEntityReadService;
 use Base3\Memora\Api\IMemoraEntryWriteService;
+use Base3\ResourceFoundation\Api\IEntityTransactionalWriteService;
 use Base3\Memora\Api\IMemoraTypeCatalog;
+use Base3\ResourceFoundation\Api\IEntityTypeCatalog;
 use Base3\Memora\Api\IMemoraStructureService;
 use Base3\Memora\Api\IMemoraStructureAdministrationService;
+use Base3\ResourceFoundation\Api\IEntityStructureAdministrationService;
 use Base3\Memora\Api\IMemoraSystemTagCatalog;
+use Base3\ResourceFoundation\Api\IEntitySystemTagCatalog;
 use Base3\Memora\Api\IMemoraInventoryGrantReader;
+use Base3\ResourceFoundation\Api\IEntityInventoryGrantReader;
 use Base3\Memora\Api\IMemoraRoleResolver;
+use Base3\ResourceFoundation\Api\IEntityReaderIdentity;
 use Base3\Memora\Query\MemoraQuerySchemaProvider;
 use Base3\Memora\Service\MemoraAuthorizationCatalogService;
 use Base3\Memora\Service\MemoraEntryAuthorizationAdministrationService;
@@ -145,6 +153,11 @@ class MemoraPlugin implements IPlugin, ICheck {
 				),
 				IContainer::SHARED | IContainer::NOOVERWRITE
 			)
+			->set(
+				IEntityReaderIdentity::class,
+				IMemoraRoleResolver::class,
+				IContainer::ALIAS | IContainer::NOOVERWRITE
+			)
 
 			->set(
 				IEntityProfileService::class,
@@ -173,12 +186,27 @@ class MemoraPlugin implements IPlugin, ICheck {
 				IContainer::ALIAS | IContainer::NOOVERWRITE
 			)
 			->set(
+				IEntityInventoryReader::class,
+				IEntityDataService::class,
+				IContainer::ALIAS | IContainer::NOOVERWRITE
+			)
+			->set(
 				IMemoraEntryReadService::class,
 				IEntityDataService::class,
 				IContainer::ALIAS | IContainer::NOOVERWRITE
 			)
 			->set(
+				IEntityReadService::class,
+				IEntityDataService::class,
+				IContainer::ALIAS | IContainer::NOOVERWRITE
+			)
+			->set(
 				IMemoraEntryWriteService::class,
+				IEntityDataService::class,
+				IContainer::ALIAS | IContainer::NOOVERWRITE
+			)
+			->set(
+				IEntityTransactionalWriteService::class,
 				IEntityDataService::class,
 				IContainer::ALIAS | IContainer::NOOVERWRITE
 			)
@@ -223,6 +251,11 @@ class MemoraPlugin implements IPlugin, ICheck {
 
 			->set(
 				IMemoraInventoryGrantReader::class,
+				MemoraEntryAuthorizationAdministrationService::class,
+				IContainer::ALIAS | IContainer::NOOVERWRITE
+			)
+			->set(
+				IEntityInventoryGrantReader::class,
 				MemoraEntryAuthorizationAdministrationService::class,
 				IContainer::ALIAS | IContainer::NOOVERWRITE
 			)
@@ -279,12 +312,27 @@ class MemoraPlugin implements IPlugin, ICheck {
 				IContainer::SHARED | IContainer::NOOVERWRITE
 			)
 			->set(
+				IEntityStructureAdministrationService::class,
+				IMemoraStructureAdministrationService::class,
+				IContainer::ALIAS | IContainer::NOOVERWRITE
+			)
+			->set(
 				IMemoraTypeCatalog::class,
 				IEntityStructureService::class,
 				IContainer::ALIAS | IContainer::NOOVERWRITE
 			)
 			->set(
+				IEntityTypeCatalog::class,
+				IEntityStructureService::class,
+				IContainer::ALIAS | IContainer::NOOVERWRITE
+			)
+			->set(
 				IMemoraSystemTagCatalog::class,
+				IEntityTagService::class,
+				IContainer::ALIAS | IContainer::NOOVERWRITE
+			)
+			->set(
+				IEntitySystemTagCatalog::class,
 				IEntityTagService::class,
 				IContainer::ALIAS | IContainer::NOOVERWRITE
 			)

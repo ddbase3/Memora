@@ -17,21 +17,10 @@
 
 namespace Base3\Memora\Api;
 
-use Base3\CoreFoundation\Authorization\Dto\AuthorizationGrant;
+use Base3\ResourceFoundation\Api\IEntityInventoryGrantReader;
 
 /**
- * Internal read-only snapshot of the native direct entry ACL for index maintenance.
+ * @deprecated Use IEntityInventoryGrantReader at the ResourceFoundation boundary.
+ * Existing Memora implementations and callers retain this interface.
  */
-interface IMemoraInventoryGrantReader {
-
-	/**
-	 * Reads native user and group grants without changing them. This is a storage
-	 * snapshot for the background inventory, not a caller authorization decision.
-	 * Do not expose it as an interactive ACL administration or agent operation.
-	 * @param int $entryId Positive native entry ID.
-	 * @return AuthorizationGrant[] Native direct grants, not editable by this API.
-	 * @throws \Throwable On invalid identity or failed native grant read.
-	 * @sideEffect Read-only native storage access.
-	 */
-	public function getInventoryGrants(int $entryId): array;
-}
+interface IMemoraInventoryGrantReader extends IEntityInventoryGrantReader {}

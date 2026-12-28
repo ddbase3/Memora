@@ -17,40 +17,15 @@
 
 namespace Base3\Memora\Event;
 
+use Base3\ResourceFoundation\Event\EntryChangedEvent;
+
 /**
- * A committed native entry change, including peers whose relations changed.
+ * @deprecated Subscribe to the shared entry change contract for new integrations.
+ * Retains the native concrete event identity for existing subscribers.
  */
-final class MemoraEntryChangedEvent {
+final class MemoraEntryChangedEvent extends EntryChangedEvent {
 
-	/**
-	 * @var list<int> Positive native IDs, including the primary entry.
-	 */
-	public readonly array $entryIds;
-
-	/**
-	 * @param string $operation created, updated or deleted (primary entry only).
-	 * @param int $entryId Primary native entry ID.
-	 * @param list<int> $relatedEntryIds Affected relation peers, not their content.
-	 * @throws \InvalidArgumentException Invalid operation or native identity.
-	 */
-	public function __construct(
-		public readonly string $operation,
-		public readonly int $entryId,
-		array $relatedEntryIds = []
-	) {
-		if (!in_array(
-			$operation,
-			[
-				'created',
-				'updated',
-				'deleted'
-			],
-			true
-		)) throw new \InvalidArgumentException('Invalid entry event operation.');
-		$ids = [$entryId, ...$relatedEntryIds];
-		foreach ($ids as $id) {
-			if (!is_int($id) || $id <= 0) throw new \InvalidArgumentException('Invalid entry event identity.');
-		}
-		$this->entryIds = array_values(array_unique($ids));
+	public function __construct(string $operation, int $entryId, array $relatedEntryIds = []) {
+		parent::__construct('xrm', $operation, $entryId, $relatedEntryIds);
 	}
 }

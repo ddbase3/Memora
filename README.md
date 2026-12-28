@@ -2361,3 +2361,15 @@ Rectification of a changed email and anonymization clear the native verification
 ## Native factor erasure
 
 Anonymizing the native account clears account_security in the same row transaction as the native identity and password invalidation. The public account projection is unchanged. This depends on Core native schema migration 003.
+
+## ResourceFoundation capability composition
+
+The existing entity, structure, role and authorization administration services
+also bind the corresponding IEntity capabilities from ResourceFoundation.
+Legacy IMemora contracts remain usable and extend the same shared contracts.
+There is no second implementation, query pipeline or schema. The shared field
+policy is used for both SQL key rejection and in-process redaction. The original
+Memora event remains the one emitted event and extends EntryChangedEvent with
+source system xrm; existing Memora event subscribers continue to receive it.
+This module is installed on the native XRM backend, not on a remote consumer
+merely to satisfy MissionBayXrm dependencies.

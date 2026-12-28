@@ -17,6 +17,8 @@
 
 namespace Base3\Memora\Api;
 
+use Base3\ResourceFoundation\Api\IEntityReaderIdentity;
+
 /**
  * Resolves Memora role memberships.
  *
@@ -25,17 +27,7 @@ namespace Base3\Memora\Api;
  * for native role and permission administration. The resolver provides indexed
  * Memora query filters for arbitrary user/group sets, not permission decisions.
  */
-interface IMemoraRoleResolver {
-
-	/**
-	 * @return array<int,int> User identifiers relevant for the current access context.
-	 */
-	public function getCurrentUserIds(bool $includePublic = true): array;
-
-	/**
-	 * @return array<int,int> Group identifiers relevant for the current access context.
-	 */
-	public function getCurrentGroupIds(bool $includeDefault = true): array;
+interface IMemoraRoleResolver extends IEntityReaderIdentity {
 
 	/**
 	 * @return array<int,int> Role identifiers assigned directly to a user.
