@@ -2373,3 +2373,19 @@ Memora event remains the one emitted event and extends EntryChangedEvent with
 source system xrm; existing Memora event subscribers continue to receive it.
 This module is installed on the native XRM backend, not on a remote consumer
 merely to satisfy MissionBayXrm dependencies.
+
+## CRM Settings entry administration
+
+Memora contributes the CRM main Settings tab and its first Entries
+subtab through the existing ClientStack classmap-discovered UI. The
+ModularGrid list retrieves bounded native pages from the DI
+`IEntityDataService`, uses the native active profile and authorization,
+and offers search, filters, sorting, expandable fullscreen details,
+selection, JSON/CSV/clipboard transfer, editing, creating, duplicating,
+connecting, comments, archive/unarchive and deletion where applicable.
+No parallel list, authorization layer or storage is introduced.
+
+See [CRM settings](docs/crm-settings.md) for exact operation scope,
+dependencies, installation and the required verification. Generic
+creation/duplication does not include physical file content or copy
+native permissions and relations.

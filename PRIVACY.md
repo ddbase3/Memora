@@ -178,3 +178,43 @@ retention and erasure remain unchanged. Internal inventory and grant snapshots
 are not remote APIs. Existing committed-change notifications use the same event
 and native entry identities, with an explicit source identifier. No new
 processing recipients, credential grants, storage or migration are introduced.
+
+## CRM Settings entry administration
+
+The CRM entry view processes native readable entry identifiers, names,
+type labels, structural tags, archive/delete-lock state, connection
+counts, timestamps, permitted typed payload and native author/activity
+and comment data. Search terms and filters are sent to the same XRM
+server. Memora's existing query, profile, access and write transactions
+remain the data owners; the UI adds no database table, cache, persistent
+browser preferences, audit store, retention interval or external
+processor. The feature permission is checked for direct display, JSON
+and export requests; entry mutations and detail reads require the native
+resource authority. Relationships only list readable peers. Known
+protected schema fields and nested protected JSON keys are excluded from
+the bounded typed-detail API; free text or unrecognized keys can still
+contain confidential/personal information.
+
+The editor does not accept grant changes or protected and JSON fields.
+Duplication independently creates a record with the existing owner grant,
+rather than cloning ACLs, tags, relationships, documents or comments.
+Deletion uses the native entry or file service; retention/deletion of
+native rows, physical files, search-index reconciliation and historic
+backups remains governed by those existing services and deployment
+policy. Native comments include current authenticated author identity.
+Archiving is a status change, not erasure.
+
+The authorized browser receives current native list and detail data.
+Selected/filter/all exports are capped, field-selectable JSON or CSV
+via existing report exporters, or JSON copied to the browser clipboard.
+The browser operator is the recipient; downloaded and copied data is not
+under server deletion/retention control. It may contain personal data;
+operators must protect and remove retained copies in accordance with
+their purposes. Requests use the existing same-origin AJAX boundary and
+no-store response headers. Client-side state and dialogs are destroyed
+on tab unload. No new external network recipient, external transfer,
+analytics or credential store is introduced. Host logs, TLS, browser and
+operating-system clipboard/history, backups, native retention and
+subject-rights procedures remain deployment responsibilities. The
+development patch is not evidence of live authorization, successful
+retention/deletion, accessibility, or regulatory compliance.

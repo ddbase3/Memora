@@ -3,7 +3,7 @@
 	"name": "Memora",
 	"namespace": "Base3\\Memora",
 	"version": "5.1.10",
-	"description": "Modular XRM/CRM backend and knowledge graph for BASE3 entities, metadata, relations and access control.",
+	"description": "Modular XRM/CRM backend and knowledge graph with a Settings CRM entry administration UI.",
 	"license": "GPL-3.0",
 	"maintainers": [
 		{
@@ -19,6 +19,8 @@
 		"DataHawk": ">=5.0.0",
 		"FileBridge": ">=5.0.0",
 		"PhpStack": ">=5.1.0",
-		"Core": ">=5.1.12"
+		"Core": ">=5.1.12",
+		"UiFoundation": ">=5.0.5",
+		"ClientStack": ">=5.0.10"
 	}
 }

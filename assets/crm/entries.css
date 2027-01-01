@@ -1,0 +1,67 @@
+.memora-crm-entries .crm-add {
+	background: #2f5d91;
+	border-color: #2f5d91;
+	color: #fff;
+}
+.memora-crm-entries .crm-add:hover:not(:disabled) {
+	background: #284f7c;
+}
+.crm-entry-cell {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+.crm-entry-cell small {
+	color: #666;
+	font-size: 12px;
+	overflow-wrap: anywhere;
+}
+.crm-entry-details {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+	gap: 16px;
+}
+.crm-entry-details dl,
+.crm-entry-form dl {
+	margin: 0;
+}
+.crm-entry-details dt {
+	font-weight: 600;
+}
+.crm-entry-details dd {
+	margin: 0 0 8px;
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}
+.crm-entry-form {
+	display: grid;
+	gap: 12px;
+}
+.crm-entry-form label {
+	display: grid;
+	gap: 4px;
+	min-width: 0;
+}
+.crm-entry-form input,
+.crm-entry-form select,
+.crm-entry-form textarea {
+	box-sizing: border-box;
+	max-width: 100%;
+	width: 100%;
+}
+.crm-entry-form fieldset {
+	min-width: 0;
+	display: grid;
+	gap: 10px;
+}
+.crm-entry-form .crm-record-list {
+	padding-inline-start: 20px;
+	max-height: 45vh;
+	overflow: auto;
+}
+.crm-entry-form .crm-record-list li {
+	margin-block-end: 10px;
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}
