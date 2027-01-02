@@ -18,9 +18,12 @@
 namespace Base3\Memora\CreateExtension;
 
 use Base3\CoreFoundation\Api\ISortable;
+use Base3\Memora\Api\IMemoraMetadataTypes;
 use Base3\Memora\Api\IMemoraCreateExtension;
 
 class CreateMetadataCreateExtension implements IMemoraCreateExtension, ISortable {
+
+	public function __construct(private readonly IMemoraMetadataTypes $types) {}
 
 	public function isApplicable(array $entry): bool {
 		return !empty($entry['metadata']) && is_array($entry['metadata']);
@@ -36,9 +39,9 @@ class CreateMetadataCreateExtension implements IMemoraCreateExtension, ISortable
 
 			$name = trim($name);
 			if ($name === '') continue;
-			if ($value === null) continue;
+			if ($value === null && !$this->types->isRegistered($name)) continue;
 
-			$normalized[$name] = $this->encodeMetadataValue($value);
+			$normalized[$name] = $this->types->encode($name, $value, $entry);
 		}
 
 		$entry['metadata'] = $normalized;
@@ -75,19 +78,6 @@ class CreateMetadataCreateExtension implements IMemoraCreateExtension, ISortable
 	}
 
 	public function afterCreate(array $entry, array &$context): void {}
-
-	private function encodeMetadataValue(mixed $value): string {
-		if (is_string($value)) {
-			return $value;
-		}
-
-		$json = json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-		if ($json === false) {
-			throw new \RuntimeException("Failed to encode metadata value.");
-		}
-
-		return $json;
-	}
 
 	public function getPriority(): int {
 		return 750;

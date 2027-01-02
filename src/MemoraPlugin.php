@@ -61,6 +61,8 @@ use Base3\Memora\Service\MemoraActivityService;
 use Base3\Memora\Service\MemoraEntityDataService;
 use Base3\Memora\Service\MemoraEntityFileService;
 use Base3\Memora\Service\MemoraMetadataService;
+use Base3\Memora\Service\MetadataTypeCatalog;
+use Base3\Memora\Api\IMemoraMetadataTypes;
 use Base3\Memora\Service\MemoraProfileService;
 use Base3\Memora\Service\MemoraQueryServiceAdapter;
 use Base3\Memora\Service\MemoraAccountService;
@@ -270,10 +272,18 @@ class MemoraPlugin implements IPlugin, ICheck {
 			)
 
 			->set(
+				IMemoraMetadataTypes::class,
+				fn($c) => new MetadataTypeCatalog($c->get(IClassMap::class)),
+				IContainer::SHARED | IContainer::NOOVERWRITE
+			)
+
+			->set(
 				IEntityMetadataService::class,
 				fn($c) => new MemoraMetadataService(
 					$c->get(IMemoraQueryService::class),
-					$c->get(IEntityDataService::class)
+					$c->get(IEntityDataService::class),
+					$c->get(IMemoraMetadataTypes::class),
+					$c->get(IAuthorizationService::class)
 				),
 				IContainer::SHARED | IContainer::NOOVERWRITE
 			)

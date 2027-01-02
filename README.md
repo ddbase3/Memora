@@ -2389,3 +2389,15 @@ See [CRM settings](docs/crm-settings.md) for exact operation scope,
 dependencies, installation and the required verification. Generic
 creation/duplication does not include physical file content or copy
 native permissions and relations.
+
+### Optional entry metadata definitions
+
+`MetadataTypeCatalog` discovers `IEntityMetadataType` implementations through IClassMap.
+The native create and update metadata extensions validate registered values and effective
+entry type/tags before writing. Registered strings use plain text, including numeric external identifiers. Other scalars
+use their JSON scalar representation; objects and arrays use JSON. Existing unregistered values
+retain their native encoding and decoding. The existing per-entry transactional write
+pipeline handles concurrent writes; unrelated keys are not replaced by set/remove operations.
+No schema migration is necessary. A registered but no longer applicable value is not
+automatically deleted; it can be removed with the existing metadata removal operation.
+Metadata reads and type discovery require native view permission.

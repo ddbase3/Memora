@@ -853,9 +853,7 @@ class MemoraEntityDataService implements IMemoraEntryWriteService, IMemoraInvent
 
 		$currentEntry = $this->getEntry(
 			$id,
-			[
-				'loadaccess' => true
-			]
+			['loadaccess' => true] + (!empty($patch['setmetadata']) ? ['loadtype' => true, 'loadtags' => true] : [])
 		);
 
 		if ($currentEntry === null) {

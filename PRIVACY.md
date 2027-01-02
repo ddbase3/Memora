@@ -218,3 +218,12 @@ operating-system clipboard/history, backups, native retention and
 subject-rights procedures remain deployment responsibilities. The
 development patch is not evidence of live authorization, successful
 retention/deletion, accessibility, or regulatory compliance.
+
+### Entry metadata extension
+
+Schema-defined metadata has the same storage and lifetime as native entry metadata.
+The existing entity permissions and transaction pipeline apply. Type discovery reads
+entry type/tags and does not create records. Unknown legacy records are not converted;
+entry deletion and explicit per-key removal continue to use existing storage semantics.
+Metadata may contain personal data; definitions should avoid secrets and data unrelated
+to the entry. No third-party transmission is added.

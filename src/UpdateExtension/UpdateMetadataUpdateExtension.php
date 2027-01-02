@@ -18,13 +18,17 @@
 namespace Base3\Memora\UpdateExtension;
 
 use Base3\CoreFoundation\Api\ISortable;
+use Base3\Memora\Api\IMemoraMetadataTypes;
 use Base3\Memora\Api\IMemoraUpdateExtension;
 use Base3\Memora\Api\IMemoraQueryService;
 use Base3\Memora\Query\EntryQueryExpression as Q;
 
 class UpdateMetadataUpdateExtension implements IMemoraUpdateExtension, ISortable {
 
-	public function __construct(private readonly IMemoraQueryService $dataqueryservice) {}
+	public function __construct(
+		private readonly IMemoraQueryService $dataqueryservice,
+		private readonly IMemoraMetadataTypes $types
+	) {}
 
 	public function isApplicable(array $patch): bool {
 		return !empty($patch['setmetadata'])
@@ -39,6 +43,11 @@ class UpdateMetadataUpdateExtension implements IMemoraUpdateExtension, ISortable
 			throw new \InvalidArgumentException("updateEntry patch['unsetmetadata'] must be an array.");
 		}
 
+		$entry = $context['current_entry'];
+		$entry['tags'] = $patch['replacetags'] ?? array_values(array_diff(
+			array_unique(array_merge($entry['tags'] ?? [], $patch['addtags'] ?? [])),
+			$patch['removetags'] ?? []
+		));
 		$set = [];
 
 		foreach (($patch['setmetadata'] ?? []) as $name => $value) {
@@ -46,9 +55,9 @@ class UpdateMetadataUpdateExtension implements IMemoraUpdateExtension, ISortable
 
 			$name = trim($name);
 			if ($name === '') continue;
-			if ($value === null) continue;
+			if ($value === null && !$this->types->isRegistered($name)) continue;
 
-			$set[$name] = $this->encodeMetadataValue($value);
+			$set[$name] = $this->types->encode($name, $value, $entry);
 		}
 
 		$unset = [];
@@ -199,19 +208,6 @@ class UpdateMetadataUpdateExtension implements IMemoraUpdateExtension, ISortable
 
 		$result = $this->dataqueryservice->executeQuery($query);
 		return !empty($result->rows[0]);
-	}
-
-	private function encodeMetadataValue(mixed $value): string {
-		if (is_string($value)) {
-			return $value;
-		}
-
-		$json = json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-		if ($json === false) {
-			throw new \RuntimeException("Failed to encode metadata value.");
-		}
-
-		return $json;
 	}
 
 	public function getPriority(): int {

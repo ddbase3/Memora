@@ -18,6 +18,7 @@
 namespace Base3\Memora\Extension;
 
 use Base3\CoreFoundation\Api\ISortable;
+use Base3\Memora\Api\IMemoraMetadataTypes;
 use Base3\Memora\Api\IMemoraQueryExtension;
 use Base3\Memora\Api\IMemoraQueryService;
 use Base3\Memora\Query\EntryQueryExpression as Q;
@@ -25,7 +26,8 @@ use Base3\Memora\Query\EntryQueryExpression as Q;
 class LoadMetadataExtension implements IMemoraQueryExtension, ISortable {
 
 	public function __construct(
-		private readonly IMemoraQueryService $dataqueryservice
+		private readonly IMemoraQueryService $dataqueryservice,
+		private readonly IMemoraMetadataTypes $types
 	) {}
 
 	public function isApplicable(array $options): bool {
@@ -128,7 +130,9 @@ class LoadMetadataExtension implements IMemoraQueryExtension, ISortable {
 			if (!$entryId || !$name) continue;
 
 			$raw = (string)($m['data'] ?? '');
-			$decoded = $this->decodeMetadataValue($raw, !empty($options['readmetadataobjects']));
+			$decoded = $this->types->isRegistered($name)
+				? $this->types->decode($name, $raw)
+				: $this->decodeMetadataValue($raw, !empty($options['readmetadataobjects']));
 
 			$metaByEntry[$entryId][$name] = $decoded;
 		}

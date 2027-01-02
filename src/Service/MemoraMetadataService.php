@@ -18,6 +18,12 @@
 namespace Base3\Memora\Service;
 
 use Base3\Memora\Api\IMemoraQueryService;
+use Base3\Memora\Api\IMemoraMetadataTypes;
+use Base3\CoreFoundation\Authorization\Api\IAuthorizationService;
+use Base3\CoreFoundation\Authorization\Dto\AuthorizationRequest;
+use Base3\CoreFoundation\Authorization\Dto\ResourceReference;
+use Base3\CoreFoundation\Usermanager\Permission;
+use Base3\ResourceFoundation\Exception\AccessDeniedException;
 use Base3\ResourceFoundation\Api\IEntityDataService;
 use Base3\ResourceFoundation\Api\IEntityMetadataService;
 
@@ -25,13 +31,30 @@ class MemoraMetadataService extends AbstractMemoraTableService implements IEntit
 
 	public function __construct(
 		IMemoraQueryService $dataqueryservice,
-		private readonly IEntityDataService $entitydataservice
+		private readonly IEntityDataService $entitydataservice,
+		private readonly IMemoraMetadataTypes $types,
+		private readonly IAuthorizationService $authorization
 	) {
 		parent::__construct($dataqueryservice);
 	}
 
+	private function requireView(int $entryId): void {
+		if (!$this->authorization->decide(new AuthorizationRequest('xrm', Permission::for('entry', 'view'), new ResourceReference('xrm', 'entry', $entryId)))->isAllowed()) {
+			throw new AccessDeniedException('Native entry access denied.');
+		}
+	}
+
+	public function getMetadataTypes(int|string $entryId, string $language = ''): array {
+		$entryId = $this->requireId($entryId, 'entry');
+		$this->requireView($entryId);
+		$entry = $this->entitydataservice->getEntry($entryId, ['loadtype' => true, 'loadtags' => true, 'archive' => 'all']);
+		if ($entry === null) throw new AccessDeniedException('Native entry unavailable.');
+		return $this->types->describe($entry, $language);
+	}
+
 	public function getMetadata(int|string $entryId): array {
 		$entryId = $this->requireId($entryId, 'entry');
+		$this->requireView($entryId);
 		$rows = $this->fetchRows(
 			'base3system_sysmetadata',
 			['entry_id', 'name', 'data'],
@@ -43,7 +66,9 @@ class MemoraMetadataService extends AbstractMemoraTableService implements IEntit
 		foreach ($rows as $row) {
 			$name = (string)($row['name'] ?? '');
 			if ($name === '') continue;
-			$result[$name] = $this->decodeValue($row['data'] ?? null);
+			$raw = $row['data'] ?? null;
+			$result[$name] = is_string($raw) && $this->types->isRegistered($name)
+				? $this->types->decode($name, $raw) : $this->decodeValue($raw);
 		}
 
 		return $result;
